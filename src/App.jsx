@@ -1,0 +1,488 @@
+import React, { useState, useEffect } from 'react';
+import { Header } from './components/Header';
+import { Footer } from './components/Footer';
+import { LoginModal } from './components/LoginModal';
+import { PublicHome } from './pages/PublicHome';
+import { StudentPortal } from './pages/StudentPortal';
+import { DriverPortal } from './pages/DriverPortal';
+import { StaffPortal } from './pages/StaffPortal';
+import { AdminPortal } from './pages/AdminPortal';
+import { InfoPages } from './pages/InfoPages';
+
+import {
+  initialBuses,
+  initialRoutes,
+  initialDrivers,
+  initialStudents,
+  initialStaff,
+  initialVerifications,
+  initialNotifications,
+  collegeInfo as defaultCollegeInfo,
+} from '../server/initialData.js';
+
+export function App() {
+  const [activeRole, setActiveRole] = useState('public'); // 'public', 'student', 'driver', 'staff', 'admin'
+  const [activeSubTab, setActiveSubTab] = useState('home');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginModalMode, setLoginModalMode] = useState('signin');
+
+  const [buses, setBuses] = useState(initialBuses);
+  const [routes, setRoutes] = useState(initialRoutes);
+  const [drivers, setDrivers] = useState(initialDrivers);
+  const [students, setStudents] = useState(initialStudents);
+  const [staffMembers, setStaffMembers] = useState(initialStaff);
+  const [verifications, setVerifications] = useState(initialVerifications);
+  const [notifications, setNotifications] = useState(initialNotifications);
+  const [collegeInfo, setCollegeInfo] = useState(defaultCollegeInfo);
+
+  const [activeStudentId, setActiveStudentId] = useState(null);
+  const [activeDriverId, setActiveDriverId] = useState(null);
+  const [selectedBusId, setSelectedBusId] = useState(null);
+  const [activePolicyModal, setActivePolicyModal] = useState(null);
+
+  // Keep a ref to currentUser so the hash handler can check auth state without stale closures
+  const currentUserRef = React.useRef(currentUser);
+  React.useEffect(() => { currentUserRef.current = currentUser; }, [currentUser]);
+
+  // Browser Back & Forward navigation support via URL Hash Sync & popstate listeners
+  useEffect(() => {
+    const protectedRoles = ['student', 'driver', 'staff', 'admin'];
+
+    const parseHashAndNavigate = () => {
+      const hash = window.location.hash.replace(/^#\/?/, '');
+      if (!hash) return;
+
+      const parts = hash.split('/');
+      let role = parts[0];
+      let subTab = parts[1];
+
+      const validRoles = ['public', 'student', 'driver', 'staff', 'admin'];
+      const publicSubTabs = ['home', 'tracking', 'pass-info', 'apply-info', 'features'];
+
+      if (!validRoles.includes(role)) {
+        if (publicSubTabs.includes(role)) {
+          subTab = role;
+          role = 'public';
+        } else {
+          return;
+        }
+      }
+
+      // Security: block unauthenticated URL access to protected roles
+      if (protectedRoles.includes(role) && !currentUserRef.current) {
+        window.history.replaceState({}, '', '#public/home');
+        setActiveRole('public');
+        setActiveSubTab('home');
+        return;
+      }
+
+      if (!subTab) {
+        if (role === 'student') subTab = 'dashboard';
+        else if (role === 'driver') subTab = 'dashboard';
+        else if (role === 'staff') subTab = 'verification';
+        else if (role === 'admin') subTab = 'fleet';
+        else subTab = 'home';
+      }
+
+      setActiveRole(role);
+      setActiveSubTab(subTab);
+    };
+
+    window.addEventListener('popstate', parseHashAndNavigate);
+    window.addEventListener('hashchange', parseHashAndNavigate);
+
+    parseHashAndNavigate();
+
+    return () => {
+      window.removeEventListener('popstate', parseHashAndNavigate);
+      window.removeEventListener('hashchange', parseHashAndNavigate);
+    };
+  }, []);
+
+  const updateNavigation = (newRole, newSubTab) => {
+    setActiveRole(newRole);
+    setActiveSubTab(newSubTab);
+    const targetHash = `#${newRole}/${newSubTab}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState({ role: newRole, subTab: newSubTab }, '', targetHash);
+    }
+  };
+
+  const handleOpenLogin = (mode = 'signin') => {
+    setLoginModalMode(mode);
+    setShowLoginModal(true);
+  };
+
+  // Role Change Handler with RBAC Route Protection
+  const handleRoleChange = (role) => {
+    if (currentUser) {
+      const userRole = (currentUser.role || '').toLowerCase();
+      if (userRole !== 'admin' && role !== 'public' && role !== userRole) {
+        alert(`Access Restricted: You are currently logged in as a ${currentUser.role}. You do not have permission to view the ${role.toUpperCase()} portal.`);
+        return;
+      }
+    }
+
+    let defaultSubTab = 'home';
+    if (role === 'student') defaultSubTab = 'dashboard';
+    else if (role === 'driver') defaultSubTab = 'dashboard';
+    else if (role === 'staff') defaultSubTab = 'verification';
+    else if (role === 'admin') defaultSubTab = 'fleet';
+
+    updateNavigation(role, defaultSubTab);
+  };
+
+  const handleSubTabChange = (subTab) => {
+    updateNavigation(activeRole, subTab);
+  };
+
+  // Fetch initial state & setup WebSockets
+  useEffect(() => {
+    fetch('/api/bootstrap')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.buses) setBuses(data.buses);
+        if (data.routes) setRoutes(data.routes);
+        if (data.drivers) setDrivers(data.drivers);
+        if (data.students) setStudents(data.students);
+        if (data.staffMembers) setStaffMembers(data.staffMembers);
+        if (data.verifications) setVerifications(data.verifications);
+        if (data.notifications) setNotifications(data.notifications);
+        if (data.collegeSettings) setCollegeInfo(data.collegeSettings);
+      })
+      .catch((err) => console.log('Backend REST sync skipped (standalone client mode):', err));
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const ws = new WebSocket(wsUrl);
+
+    ws.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload.type === 'BUS_LOCATION_UPDATED' || payload.type === 'BUS_UPDATED') {
+          const updatedBus = payload.data;
+          setBuses((prev) => prev.map((b) => (b.id === updatedBus.id ? updatedBus : b)));
+        } else if (payload.type === 'NOTIFICATION_ADDED') {
+          setNotifications((prev) => [payload.data, ...prev]);
+        } else if (payload.type === 'VERIFICATION_ADDED') {
+          setVerifications((prev) => [payload.data, ...prev]);
+        } else if (payload.type === 'STUDENT_UPDATED') {
+          setStudents((prev) => prev.map((s) => (s.id === payload.data.id ? payload.data : s)));
+        } else if (payload.type === 'STUDENT_REGISTERED') {
+          setStudents((prev) => [payload.data, ...prev]);
+        }
+      } catch (err) {
+        console.error('WebSocket payload error:', err);
+      }
+    };
+
+    return () => ws.close();
+  }, []);
+
+  // Login Success Handler with Role Redirect
+  const handleLoginSuccess = (user, token) => {
+    setCurrentUser(user);
+    const role = user.role ? user.role.toLowerCase() : 'student';
+
+    let defaultTab = 'dashboard';
+    if (role === 'student') {
+      defaultTab = 'dashboard';
+      if (user.id) setActiveStudentId(user.id);
+    } else if (role === 'driver') {
+      defaultTab = 'dashboard';
+      if (user.id) setActiveDriverId(user.id);
+    } else if (role === 'staff') {
+      defaultTab = 'verification';
+    } else if (role === 'admin') {
+      defaultTab = 'fleet';
+    }
+
+    updateNavigation(role, defaultTab);
+  };
+
+  const handleLogout = () => {
+    // Clear all authenticated state
+    setCurrentUser(null);
+    setActiveStudentId(null);
+    setActiveDriverId(null);
+    // Navigate back to the public guest dashboard
+    updateNavigation('public', 'home');
+  };
+
+  // Student Profile Update Handler
+  const handleUpdateStudentProfile = async (studentId, profileData) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.id === studentId ? { ...s, ...profileData } : s))
+    );
+    try {
+      await fetch(`/api/students/${studentId}/profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData),
+      });
+    } catch (err) {}
+  };
+
+  // Verification Record Handler
+  const handleAddVerification = (record) => {
+    setVerifications((prev) => [record, ...prev]);
+  };
+
+  // Update Location Handler
+  const handleUpdateLocation = async (updateData) => {
+    setBuses((prev) =>
+      prev.map((b) => {
+        if (b.id === updateData.busId) {
+          return {
+            ...b,
+            currentLocation: {
+              lat: updateData.lat,
+              lng: updateData.lng,
+              lastUpdated: new Date().toISOString(),
+              heading: b.currentLocation?.heading || 0,
+            },
+            speed: updateData.speed !== undefined ? updateData.speed : b.speed,
+            status: updateData.status || b.status,
+            nextStopName: updateData.nextStopName || b.nextStopName,
+            estimatedArrivalNextStop: updateData.estimatedArrivalNextStop || b.estimatedArrivalNextStop,
+            etaCollege: updateData.etaCollege || b.etaCollege,
+          };
+        }
+        return b;
+      })
+    );
+
+    try {
+      await fetch('/api/driver/update-location', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updateData),
+      });
+    } catch (err) {}
+  };
+
+  // Admin CRUD Handlers
+  const handleAddBus = async (busData) => {
+    const newBus = {
+      id: `BUS-${Date.now().toString().slice(-4)}`,
+      status: 'STOPPED',
+      speed: 0,
+      currentLocation: { lat: 14.5025, lng: 79.9920, lastUpdated: new Date().toISOString() },
+      assignedStudentsCount: 40,
+      fuelLevel: 100,
+      etaCollege: 'At Campus',
+      nextStopName: 'At Campus Depot',
+      ...busData,
+    };
+    setBuses((prev) => [...prev, newBus]);
+    try {
+      await fetch('/api/buses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newBus) });
+    } catch (err) {}
+  };
+
+  const handleDeleteBus = async (id) => {
+    setBuses((prev) => prev.filter((b) => b.id !== id));
+    try {
+      await fetch(`/api/buses/${id}`, { method: 'DELETE' });
+    } catch (err) {}
+  };
+
+  const handleAddRoute = async (routeData) => {
+    const newRoute = {
+      id: `R-${Date.now().toString().slice(-3)}`,
+      stops: [
+        { id: 'S-NEW-1', name: routeData.startPoint || 'Start Stop', time: '07:30 AM', lat: 14.4410, lng: 79.9820, sequence: 1, status: 'COMPLETED' },
+        { id: 'S-NEW-2', name: 'GIST Campus Gate', time: '08:05 AM', lat: 14.5025, lng: 79.9920, sequence: 2, status: 'UPCOMING' },
+      ],
+      polyline: [[14.4410, 79.9820], [14.5025, 79.9920]],
+      ...routeData,
+    };
+    setRoutes((prev) => [...prev, newRoute]);
+    try {
+      await fetch('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newRoute) });
+    } catch (err) {}
+  };
+
+  const handleDeleteRoute = async (id) => {
+    setRoutes((prev) => prev.filter((r) => r.id !== id));
+    try {
+      await fetch(`/api/routes/${id}`, { method: 'DELETE' });
+    } catch (err) {}
+  };
+
+  const handleAddDriver = async (driverData) => {
+    const newDriver = {
+      id: `D-${Date.now().toString().slice(-3)}`,
+      status: 'OFF_DUTY',
+      rating: 5.0,
+      assignedBusName: buses[0]?.name || 'Bus 01',
+      assignedBusId: buses[0]?.id || 'BUS-101',
+      ...driverData,
+    };
+    setDrivers((prev) => [...prev, newDriver]);
+    try {
+      await fetch('/api/drivers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newDriver) });
+    } catch (err) {}
+  };
+
+  const handleDeleteDriver = async (id) => {
+    setDrivers((prev) => prev.filter((d) => d.id !== id));
+    try {
+      await fetch(`/api/drivers/${id}`, { method: 'DELETE' });
+    } catch (err) {}
+  };
+
+  const handleAddStudent = async (studentData) => {
+    const newPassNo = `GIST-TP-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+    const newStudent = {
+      id: `STU-2024-${Math.floor(100 + Math.random() * 900)}`,
+      hasTransportRegistration: true,
+      passNumber: newPassNo,
+      passStatus: 'ACTIVE',
+      issueDate: '2026-06-01',
+      expiryDate: '2027-05-31',
+      assignedBusName: buses.find((b) => b.id === studentData.assignedBusId)?.name || 'Bus 01',
+      ...studentData,
+    };
+    setStudents((prev) => [...prev, newStudent]);
+    try {
+      await fetch('/api/students', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newStudent) });
+    } catch (err) {}
+  };
+
+  const handlePostNotification = async (notifData) => {
+    const newNotif = {
+      id: `NOTIF-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      ...notifData,
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+    try {
+      await fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newNotif) });
+    } catch (err) {}
+  };
+
+  return (
+    <div className="app-container">
+      <Header
+        activeRole={activeRole}
+        setActiveRole={handleRoleChange}
+        activeSubTab={activeSubTab}
+        setActiveSubTab={handleSubTabChange}
+        currentUser={currentUser}
+        onOpenLogin={(mode) => handleOpenLogin(mode || 'signin')}
+        onLogout={handleLogout}
+        buses={buses}
+        notifications={notifications}
+      />
+
+      <main className="main-content">
+        {activeRole === 'public' && (
+          <PublicHome
+            buses={buses}
+            routes={routes}
+            collegeInfo={collegeInfo}
+            activeSubTab={activeSubTab}
+            setActiveSubTab={handleSubTabChange}
+            currentUser={currentUser}
+            onOpenLogin={(mode) => handleOpenLogin(mode || 'signin')}
+            onOpenSignUp={() => handleOpenLogin('signup')}
+            onSelectBus={(id) => {
+              setSelectedBusId(id);
+              handleRoleChange('student');
+            }}
+          />
+        )}
+
+        {activeRole === 'student' && currentUser && (
+          <StudentPortal
+            // Privacy: only pass the authenticated student's own record when role=student.
+            // Admins still get the full list so they can view/manage all students.
+            students={
+              currentUser.role && currentUser.role.toLowerCase() === 'admin'
+                ? students
+                : students.filter((s) => s.id === activeStudentId)
+            }
+            buses={buses}
+            routes={routes}
+            notifications={notifications}
+            verifications={verifications}
+            activeStudentId={activeStudentId}
+            // Students must not switch to other accounts; only admins can.
+            setActiveStudentId={
+              currentUser.role && currentUser.role.toLowerCase() === 'admin'
+                ? setActiveStudentId
+                : () => {}
+            }
+            currentUser={currentUser}
+            collegeInfo={collegeInfo}
+            onUpdateProfile={handleUpdateStudentProfile}
+            activeSubTab={activeSubTab}
+          />
+        )}
+
+        {activeRole === 'staff' && (
+          <StaffPortal
+            currentUser={currentUser || staffMembers[0]}
+            students={students}
+            verifications={verifications}
+            onVerifyPass={handleAddVerification}
+            activeSubTab={activeSubTab}
+          />
+        )}
+
+        {activeRole === 'driver' && (
+          <DriverPortal
+            drivers={drivers}
+            buses={buses}
+            routes={routes}
+            activeDriverId={activeDriverId}
+            setActiveDriverId={setActiveDriverId}
+            onUpdateLocation={handleUpdateLocation}
+            onPostNotification={handlePostNotification}
+            activeSubTab={activeSubTab}
+          />
+        )}
+
+        {activeRole === 'admin' && (
+          <AdminPortal
+            buses={buses}
+            routes={routes}
+            drivers={drivers}
+            students={students}
+            notifications={notifications}
+            collegeInfo={collegeInfo}
+            onAddBus={handleAddBus}
+            onDeleteBus={handleDeleteBus}
+            onAddRoute={handleAddRoute}
+            onDeleteRoute={handleDeleteRoute}
+            onAddDriver={handleAddDriver}
+            onDeleteDriver={handleDeleteDriver}
+            onAddStudent={handleAddStudent}
+            onPostNotification={handlePostNotification}
+            onUpdateCollegeSettings={setCollegeInfo}
+            activeSubTab={activeSubTab}
+          />
+        )}
+      </main>
+
+      <Footer collegeInfo={collegeInfo} onOpenPolicy={(type) => setActivePolicyModal(type)} />
+
+      <LoginModal
+        isOpen={showLoginModal}
+        initialMode={loginModalMode}
+        onClose={() => setShowLoginModal(false)}
+        onLoginSuccess={handleLoginSuccess}
+      />
+
+      {activePolicyModal && (
+        <InfoPages
+          pageType={activePolicyModal}
+          collegeInfo={collegeInfo}
+          onClose={() => setActivePolicyModal(null)}
+        />
+      )}
+    </div>
+  );
+}

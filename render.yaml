@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: gist-smartbus
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /api/bootstrap
+    autoDeploy: true
