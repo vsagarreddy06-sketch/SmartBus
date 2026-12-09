@@ -506,7 +506,7 @@ app.get('/api/reports/daily', (req, res) => {
 // ============================================================
 app.get('/api/buses', (req, res) => res.json(buses));
 app.post('/api/buses', (req, res) => {
-  const b = { id: `BUS-${Date.now().toString().slice(-4)}`, speed: 0, status: 'STOPPED', currentLocation: { lat: 14.5025, lng: 79.9920, lastUpdated: new Date().toISOString() }, assignedStudentsCount: 0, fuelLevel: 100, ...req.body };
+  const b = { id: `BUS-${Date.now().toString().slice(-4)}`, speed: 0, status: 'STOPPED', currentLocation: { lat: 14.4882639, lng: 79.9552124, lastUpdated: new Date().toISOString() }, assignedStudentsCount: 0, fuelLevel: 100, ...req.body };
   buses.push(b);
   addAuditLog('GIST Transport Admin', 'BUS_ADDED', 'Bus', b.id, b.name, `New bus ${b.busNumber} registered.`, 'INFO');
   broadcast('BUS_ADDED', b);

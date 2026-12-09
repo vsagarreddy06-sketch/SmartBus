@@ -268,7 +268,7 @@ export function App() {
       id: `BUS-${Date.now().toString().slice(-4)}`,
       status: 'STOPPED',
       speed: 0,
-      currentLocation: { lat: 14.5025, lng: 79.9920, lastUpdated: new Date().toISOString() },
+      currentLocation: { lat: 14.4882639, lng: 79.9552124, lastUpdated: new Date().toISOString() },
       assignedStudentsCount: 40,
       fuelLevel: 100,
       etaCollege: 'At Campus',
@@ -293,9 +293,9 @@ export function App() {
       id: `R-${Date.now().toString().slice(-3)}`,
       stops: [
         { id: 'S-NEW-1', name: routeData.startPoint || 'Start Stop', time: '07:30 AM', lat: 14.4410, lng: 79.9820, sequence: 1, status: 'COMPLETED' },
-        { id: 'S-NEW-2', name: 'GIST Campus Gate', time: '08:05 AM', lat: 14.5025, lng: 79.9920, sequence: 2, status: 'UPCOMING' },
+        { id: 'S-NEW-2', name: 'GIST Campus Gate', time: '08:05 AM', lat: 14.4882639, lng: 79.9552124, sequence: 2, status: 'UPCOMING' },
       ],
-      polyline: [[14.4410, 79.9820], [14.5025, 79.9920]],
+      polyline: [[14.4410, 79.9820], [14.4882639, 79.9552124]],
       ...routeData,
     };
     setRoutes((prev) => [...prev, newRoute]);

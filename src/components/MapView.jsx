@@ -114,11 +114,12 @@ const createGistCampusIcon = () => {
 // Map Recenter Helper Component
 function MapRecenter({ center }) {
   const map = useMap();
+  const { lat, lng, zoom } = center;
   useEffect(() => {
-    if (center && center.lat && center.lng) {
-      map.flyTo([center.lat, center.lng], 13, { duration: 1.2 });
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      map.flyTo([lat, lng], zoom, { duration: 1.2 });
     }
-  }, [center, map]);
+  }, [lat, lng, map, zoom]);
   return null;
 }
 
@@ -167,14 +168,14 @@ function MapControlsHandler({ onRecenter, isFullscreen, onToggleFullscreen }) {
 export function MapView({ buses = [], selectedBusId = null, routes = [], activeRouteId = null, height = '500px' }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // GIST Campus Center: 14.5025, 79.9920
-  const gistCampusCoords = [14.5025, 79.9920];
+  const gistCampusCoords = [14.4882639, 79.9552124];
 
-  const targetBus = buses.find((b) => b.id === selectedBusId) || buses[0];
+  const selectedBus = buses.find((b) => b.id === selectedBusId);
+  const targetBus = selectedBus || buses[0];
 
-  const mapCenter = targetBus?.currentLocation
-    ? { lat: targetBus.currentLocation.lat, lng: targetBus.currentLocation.lng }
-    : { lat: 14.5025, lng: 79.9920 };
+  const mapCenter = selectedBus?.currentLocation
+    ? { lat: selectedBus.currentLocation.lat, lng: selectedBus.currentLocation.lng, zoom: 13 }
+    : { lat: gistCampusCoords[0], lng: gistCampusCoords[1], zoom: 15 };
 
   // Determine routes to display
   const activeRoutes = activeRouteId
@@ -184,7 +185,7 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
     : routes;
 
   const handleRecenter = (mapInstance) => {
-    mapInstance.flyTo([mapCenter.lat, mapCenter.lng], 13, { duration: 1 });
+    mapInstance.flyTo([mapCenter.lat, mapCenter.lng], mapCenter.zoom, { duration: 1 });
   };
 
   return (
@@ -204,7 +205,7 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
     >
       <MapContainer
         center={gistCampusCoords}
-        zoom={12}
+        zoom={15}
         scrollWheelZoom={true}
         zoomControl={false}
         style={{ width: '100%', height: '100%' }}
@@ -271,8 +272,16 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
                 Geethanjali Institute of Science & Technology (GIST)
               </div>
               <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '4px' }}>
-                Gangavaram Village, Kovur Mandal, Nellore, AP
+                3rd Mile, Nellore-Bombay Highway, Gangavaram (V), Kovur (M), SPSR Nellore, AP 524137
               </p>
+              <a
+                href="https://www.google.com/maps/dir/?api=1&destination=14.4882639%2C79.9552124"
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: '#38bdf8', fontSize: '0.8rem' }}
+              >
+                Get directions
+              </a>
               <div style={{ marginTop: '6px', fontSize: '0.75rem', color: '#06b6d4', fontWeight: 700 }}>
                 Main Campus Transport Destination
               </div>

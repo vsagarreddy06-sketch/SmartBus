@@ -1,5 +1,5 @@
 // Realistic GIST SmartBus Production Demo Database
-// GIST Campus Coordinates: Lat: 14.5025, Lng: 79.9920 (Gangavaram Village, Kovur Mandal, Nellore, AP)
+// GIST Campus: 14.4882639, 79.9552124 (3rd Mile, Nellore-Bombay Highway, Gangavaram, Kovur, Nellore)
 
 export const initialBuses = [
   {
@@ -240,8 +240,8 @@ export const initialBuses = [
     "status": "MAINTENANCE",
     "speed": 0,
     "currentLocation": {
-      "lat": 14.5025,
-      "lng": 79.992,
+      "lat": 14.4882639,
+      "lng": 79.9552124,
       "lastUpdated": "2026-07-31T01:50:43.964Z",
       "heading": 0
     },
@@ -322,8 +322,8 @@ export const initialRoutes = [
         "id": "S-107",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -354,8 +354,8 @@ export const initialRoutes = [
         79.9915
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -435,8 +435,8 @@ export const initialRoutes = [
         "id": "S-208",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 8,
         "status": "UPCOMING"
       }
@@ -471,8 +471,8 @@ export const initialRoutes = [
         79.991
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -543,8 +543,8 @@ export const initialRoutes = [
         "id": "S-307",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -575,8 +575,8 @@ export const initialRoutes = [
         79.987
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -647,8 +647,8 @@ export const initialRoutes = [
         "id": "S-407",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -679,8 +679,8 @@ export const initialRoutes = [
         79.975
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -751,8 +751,8 @@ export const initialRoutes = [
         "id": "S-507",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -783,8 +783,8 @@ export const initialRoutes = [
         79.978
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -855,8 +855,8 @@ export const initialRoutes = [
         "id": "S-607",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -887,8 +887,8 @@ export const initialRoutes = [
         79.988
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -959,8 +959,8 @@ export const initialRoutes = [
         "id": "S-707",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -991,8 +991,8 @@ export const initialRoutes = [
         79.985
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -1063,8 +1063,8 @@ export const initialRoutes = [
         "id": "S-807",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -1095,8 +1095,8 @@ export const initialRoutes = [
         79.989
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -1167,8 +1167,8 @@ export const initialRoutes = [
         "id": "S-907",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -1199,8 +1199,8 @@ export const initialRoutes = [
         79.985
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   },
@@ -1271,8 +1271,8 @@ export const initialRoutes = [
         "id": "S-1007",
         "name": "GIST Campus Gate",
         "time": "08:05 AM",
-        "lat": 14.5025,
-        "lng": 79.992,
+        "lat": 14.4882639,
+        "lng": 79.9552124,
         "sequence": 7,
         "status": "UPCOMING"
       }
@@ -1303,8 +1303,8 @@ export const initialRoutes = [
         79.978
       ],
       [
-        14.5025,
-        79.992
+        14.4882639,
+        79.9552124
       ]
     ]
   }
