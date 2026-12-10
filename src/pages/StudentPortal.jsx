@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bus, MapPin, Clock, ShieldCheck, Bell, User, Phone, Navigation, CheckCircle2, AlertTriangle, QrCode, Lock, Edit3, Printer, FileText, Check, History, Send } from 'lucide-react';
 import { MapView } from '../components/MapView';
 import { DigitalPassModal } from '../components/DigitalPassModal';
+
+const fallbackStudentPhoto = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80';
 
 export function StudentPortal({
   students,
@@ -14,6 +16,7 @@ export function StudentPortal({
   currentUser,
   collegeInfo,
   onUpdateProfile,
+  onSubTabChange,
   activeSubTab = 'dashboard',
 }) {
   // Resolve the current student:
@@ -56,6 +59,31 @@ export function StudentPortal({
   const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordMsg, setPasswordMsg] = useState('');
 
+  useEffect(() => {
+    setShowPassModal(activeSubTab === 'digital-pass');
+    setShowEditProfileModal(activeSubTab === 'profile');
+
+    const sectionIds = {
+      dashboard: 'student-overview',
+      'track-bus': 'student-live-map',
+      'apply-transport': 'student-application',
+      'transport-history': 'student-history',
+      notifications: 'student-notifications',
+    };
+    const section = document.getElementById(sectionIds[activeSubTab]);
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [activeSubTab]);
+
+  const closePassModal = () => {
+    setShowPassModal(false);
+    if (activeSubTab === 'digital-pass') onSubTabChange?.('dashboard');
+  };
+
+  const closeEditProfileModal = () => {
+    setShowEditProfileModal(false);
+    if (activeSubTab === 'profile') onSubTabChange?.('dashboard');
+  };
+
   const studentNotifications = notifications.filter(
     (n) => n.targetRoute === 'ALL' || n.targetRoute === assignedRoute?.id
   );
@@ -67,7 +95,7 @@ export function StudentPortal({
   const handleSaveProfile = (e) => {
     e.preventDefault();
     onUpdateProfile(currentStudent.id, profileForm);
-    setShowEditProfileModal(false);
+    closeEditProfileModal();
     alert('Profile information updated successfully!');
   };
 
@@ -94,7 +122,7 @@ export function StudentPortal({
   };
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '24px 16px' }}>
+    <div id="student-overview" className="page-shell" style={{ maxWidth: '1240px' }}>
       {/* Account selector — ADMIN ONLY. Normal students never see this.
            In student role, the students[] array already contains only their own record. */}
       {currentUser && (currentUser.role || '').toLowerCase() === 'admin' && (
@@ -175,7 +203,7 @@ export function StudentPortal({
       <div
         className="card"
         style={{
-          background: 'linear-gradient(135deg, #0d1a2d, #132238)',
+          background: 'var(--bg-card)',
           border: '1px solid var(--border-cyan)',
           padding: '24px',
           marginBottom: '24px',
@@ -183,8 +211,13 @@ export function StudentPortal({
       >
         <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <img
-            src={currentStudent.photo || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150'}
+            src={currentStudent.photo || fallbackStudentPhoto}
             alt={currentStudent.name}
+            onError={(event) => {
+              if (event.currentTarget.src !== fallbackStudentPhoto) {
+                event.currentTarget.src = fallbackStudentPhoto;
+              }
+            }}
             style={{
               width: '90px',
               height: '100px',
@@ -199,7 +232,7 @@ export function StudentPortal({
             <div className="badge badge-live" style={{ marginBottom: '6px', fontSize: '0.75rem' }}>
               GIST STUDENT TRANSPORT PORTAL
             </div>
-            <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#fff' }}>Welcome, {currentStudent.name}</h2>
+            <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)' }}>Welcome, {currentStudent.name}</h2>
             <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
               Roll Number: <strong style={{ color: 'var(--accent-gold)' }}>{currentStudent.rollNumber}</strong> • {currentStudent.department}
             </div>
@@ -208,9 +241,9 @@ export function StudentPortal({
             </div>
           </div>
 
-          <div style={{ textAlign: 'right', background: 'rgba(7, 15, 30, 0.6)', padding: '14px 18px', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
+          <div style={{ textAlign: 'right', background: 'var(--bg-muted)', padding: '14px 18px', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>Digital Pass Status</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: currentStudent.passStatus === 'ACTIVE' ? '#34d399' : '#f87171' }}>
+            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: currentStudent.passStatus === 'ACTIVE' ? 'var(--status-live)' : 'var(--status-maintenance)' }}>
               {currentStudent.passStatus}
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
@@ -223,7 +256,7 @@ export function StudentPortal({
       {/* Sub-Tab View Switching Logic */}
       {activeSubTab === 'apply-transport' ? (
         /* APPLY FOR TRANSPORT SUB-VIEW */
-        <div className="card" style={{ maxWidth: '650px', margin: '0 auto' }}>
+        <div id="student-application" className="card" style={{ maxWidth: '760px', margin: '0 auto' }}>
           <div className="card-header">
             <div className="card-title">
               <FileText size={20} color="var(--accent-cyan)" />
@@ -233,8 +266,8 @@ export function StudentPortal({
 
           {applySubmitted ? (
             <div style={{ textAlign: 'center', padding: '30px 10px' }}>
-              <CheckCircle2 size={48} color="#34d399" style={{ marginBottom: '12px' }} />
-              <h3 style={{ fontSize: '1.2rem', color: '#fff', marginBottom: '6px' }}>Application Submitted Successfully!</h3>
+              <CheckCircle2 size={48} color="var(--status-live)" style={{ marginBottom: '12px' }} />
+              <h3 style={{ fontSize: '1.2rem', color: 'var(--text-primary)', marginBottom: '6px' }}>Application Submitted Successfully!</h3>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '16px' }}>
                 Your request is under review by the GIST Transport Control Desk. You will be notified once seat allocation is confirmed.
               </p>
@@ -300,7 +333,7 @@ export function StudentPortal({
         </div>
       ) : activeSubTab === 'transport-history' ? (
         /* TRANSPORT HISTORY LOGS SUB-VIEW */
-        <div className="card">
+        <div id="student-history" className="card">
           <div className="card-header">
             <div className="card-title">
               <History size={20} color="var(--accent-cyan)" />
@@ -347,7 +380,7 @@ export function StudentPortal({
         </div>
       ) : activeSubTab === 'notifications' ? (
         /* NOTIFICATIONS ALERTS FEED SUB-VIEW */
-        <div className="card" style={{ maxWidth: '700px', margin: '0 auto' }}>
+        <div id="student-notifications" className="card" style={{ maxWidth: '760px', margin: '0 auto' }}>
           <div className="card-header">
             <div className="card-title">
               <Bell size={20} color="var(--accent-gold)" />
@@ -368,7 +401,7 @@ export function StudentPortal({
                   key={n.id}
                   style={{
                     padding: '14px 16px',
-                    background: 'rgba(7, 15, 30, 0.6)',
+                    background: 'var(--bg-muted)',
                     borderRadius: '10px',
                     borderLeft: `4px solid ${n.type === 'WARNING' ? '#f59e0b' : '#06b6d4'}`,
                     borderTop: '1px solid var(--border-light)',
@@ -376,7 +409,7 @@ export function StudentPortal({
                     borderBottom: '1px solid var(--border-light)',
                   }}
                 >
-                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff' }}>{n.title}</div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>{n.title}</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: '1.5' }}>{n.message}</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '6px', textAlign: 'right' }}>
                     Author: {n.author || 'Transport Desk'}
@@ -392,7 +425,7 @@ export function StudentPortal({
           {/* Left Column: Live Bus Map & Color-Coded Route Timeline */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {/* Live Map Box */}
-            <div className="card" style={{ padding: '16px' }}>
+            <div id="student-live-map" className="card" style={{ padding: '16px' }}>
               <div className="card-header">
                 <div className="card-title">
                   <Navigation size={20} color="var(--accent-cyan)" />
@@ -436,7 +469,7 @@ export function StudentPortal({
                           ? 'rgba(6, 182, 212, 0.15)'
                           : isCompleted
                           ? 'rgba(16, 185, 129, 0.08)'
-                          : 'rgba(7, 15, 30, 0.5)',
+                          : 'var(--bg-muted)',
                         border: isCurrent
                           ? '1px solid var(--border-cyan)'
                           : isCompleted
@@ -463,7 +496,7 @@ export function StudentPortal({
                       </div>
 
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 700, color: isCompleted ? '#34d399' : isCurrent ? '#06b6d4' : '#94a3b8' }}>
+                        <div style={{ fontSize: '0.92rem', fontWeight: 700, color: isCompleted ? 'var(--status-live)' : isCurrent ? 'var(--accent-cyan)' : 'var(--text-dim)' }}>
                           {stop.name} {isStudentStop && ' (Your Stop)'}
                         </div>
                         <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
@@ -478,7 +511,7 @@ export function StudentPortal({
                           padding: '2px 8px',
                           borderRadius: '4px',
                           background: isCompleted ? 'rgba(16,185,129,0.2)' : isCurrent ? 'rgba(6,182,212,0.2)' : 'rgba(100,116,139,0.2)',
-                          color: isCompleted ? '#34d399' : isCurrent ? '#67e8f9' : '#94a3b8',
+                          color: isCompleted ? 'var(--status-live)' : isCurrent ? 'var(--accent-cyan)' : 'var(--text-dim)',
                         }}
                       >
                         {isCompleted ? 'COMPLETED' : isCurrent ? 'BUS AT STOP' : 'UPCOMING'}
@@ -506,7 +539,7 @@ export function StudentPortal({
               <div style={{ fontSize: '0.82rem', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Estimated Arrival at GIST Campus
               </div>
-              <div style={{ fontSize: '2.5rem', fontWeight: 800, color: '#ffffff', margin: '4px 0' }}>
+              <div style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>
                 {assignedBus?.etaCollege || 'At Campus'}
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
@@ -542,7 +575,7 @@ export function StudentPortal({
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: 'var(--text-dim)' }}>Driver Contact:</span>
-                  <span style={{ fontWeight: 700, color: '#34d399' }}>{assignedBus?.driverName} ({assignedBus?.driverPhone})</span>
+                  <span style={{ fontWeight: 700, color: 'var(--status-live)' }}>{assignedBus?.driverName} ({assignedBus?.driverPhone})</span>
                 </div>
               </div>
             </div>
@@ -561,7 +594,7 @@ export function StudentPortal({
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-dim)' }}>No recent boarding scans logged.</div>
                 ) : (
                   studentVerifications.slice(0, 3).map((v) => (
-                    <div key={v.id} style={{ padding: '8px 12px', background: 'rgba(7, 15, 30, 0.5)', borderRadius: '8px', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div key={v.id} style={{ padding: '8px 12px', background: 'var(--bg-muted)', borderRadius: '8px', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
                         <div style={{ fontWeight: 700 }}>{v.busName}</div>
                         <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>{v.boardingStop} • {v.verifiedBy}</div>
@@ -579,14 +612,14 @@ export function StudentPortal({
       {/* Digital Pass Modal */}
       <DigitalPassModal
         isOpen={showPassModal}
-        onClose={() => setShowPassModal(false)}
+        onClose={closePassModal}
         student={currentStudent}
         collegeInfo={collegeInfo}
       />
 
       {/* Edit Profile Modal */}
       {showEditProfileModal && (
-        <div className="modal-overlay" onClick={() => setShowEditProfileModal(false)}>
+        <div className="modal-overlay" onClick={closeEditProfileModal}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '450px' }}>
             <h3 style={{ fontSize: '1.2rem', marginBottom: '16px', fontWeight: 800 }}>Update Student Profile</h3>
             <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -624,7 +657,7 @@ export function StudentPortal({
               </div>
 
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowEditProfileModal(false)}>
+                <button type="button" className="btn btn-secondary" onClick={closeEditProfileModal}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
@@ -641,7 +674,7 @@ export function StudentPortal({
         <div className="modal-overlay" onClick={() => setShowChangePasswordModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '420px' }}>
             <h3 style={{ fontSize: '1.2rem', marginBottom: '16px', fontWeight: 800 }}>Change Account Password</h3>
-            {passwordMsg && <div style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '10px' }}>{passwordMsg}</div>}
+            {passwordMsg && <div style={{ color: 'var(--status-maintenance)', fontSize: '0.85rem', marginBottom: '10px' }}>{passwordMsg}</div>}
             <form onSubmit={handleChangePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="input-group">
                 <label className="input-label">Current Password</label>

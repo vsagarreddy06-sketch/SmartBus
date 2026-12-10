@@ -26,6 +26,9 @@ export function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState('signin');
+  const [theme, setTheme] = useState(() => (
+    window.localStorage.getItem('gist-smartbus-theme') === 'dark' ? 'dark' : 'light'
+  ));
 
   const [buses, setBuses] = useState(initialBuses);
   const [routes, setRoutes] = useState(initialRoutes);
@@ -44,6 +47,11 @@ export function App() {
   // Keep a ref to currentUser so the hash handler can check auth state without stale closures
   const currentUserRef = React.useRef(currentUser);
   React.useEffect(() => { currentUserRef.current = currentUser; }, [currentUser]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem('gist-smartbus-theme', theme);
+  }, [theme]);
 
   // Browser Back & Forward navigation support via URL Hash Sync & popstate listeners
   useEffect(() => {
@@ -275,10 +283,18 @@ export function App() {
       nextStopName: 'At Campus Depot',
       ...busData,
     };
-    setBuses((prev) => [...prev, newBus]);
-    try {
-      await fetch('/api/buses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newBus) });
-    } catch (err) {}
+    const response = await fetch('/api/buses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newBus),
+    });
+    if (!response.ok) {
+      throw new Error(`The server could not register the bus (HTTP ${response.status}).`);
+    }
+
+    const savedBus = await response.json();
+    setBuses((prev) => [...prev, savedBus]);
+    return savedBus;
   };
 
   const handleDeleteBus = async (id) => {
@@ -375,6 +391,8 @@ export function App() {
         onLogout={handleLogout}
         buses={buses}
         notifications={notifications}
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
       />
 
       <main className="main-content">
@@ -418,6 +436,7 @@ export function App() {
             currentUser={currentUser}
             collegeInfo={collegeInfo}
             onUpdateProfile={handleUpdateStudentProfile}
+            onSubTabChange={handleSubTabChange}
             activeSubTab={activeSubTab}
           />
         )}

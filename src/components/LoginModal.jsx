@@ -487,17 +487,22 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
             </div>
 
             {/* Quick Demo Logins Section */}
-            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-light)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', textAlign: 'center', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                <Sparkles size={14} color="var(--accent-gold)" /> Quick Demo Logins (One-Click Testing)
+            <div className="demo-login-panel" aria-label="Quick demo logins">
+              <div className="demo-login-heading">
+                <div className="demo-login-title">
+                  <Sparkles size={17} color="var(--accent-gold)" /> Quick Demo Login
+                </div>
+                <p className="demo-login-description">
+                  Choose a role to sign in instantly. No credentials needed.
+                </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
+              <div className="demo-login-grid">
                 {/* Student A — for isolation testing */}
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px', justifyContent: 'flex-start' }}
+                  className="btn btn-secondary demo-login-button"
+                  disabled={isLoading}
                   onClick={() => handleQuickDemoLogin('STUDENT', 'student.rahul1')}
                 >
                   🎓 Student A: Rahul (252G1A01)
@@ -506,8 +511,8 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
                 {/* Student B — for isolation testing */}
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px', justifyContent: 'flex-start', borderColor: 'rgba(16,185,129,0.3)' }}
+                  className="btn btn-secondary demo-login-button"
+                  disabled={isLoading}
                   onClick={() => handleQuickDemoLogin('STUDENT', 'student.bhavana2')}
                 >
                   🎓 Student B: Bhavana (242G1A02)
@@ -515,8 +520,8 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
 
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px', justifyContent: 'flex-start' }}
+                  className="btn btn-secondary demo-login-button"
+                  disabled={isLoading}
                   onClick={() => handleQuickDemoLogin('STAFF', 'staff.ramanaiah')}
                 >
                   🔍 Staff Verifier: Prof. Ramanaiah
@@ -524,8 +529,8 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
 
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px', justifyContent: 'flex-start' }}
+                  className="btn btn-secondary demo-login-button"
+                  disabled={isLoading}
                   onClick={() => handleQuickDemoLogin('DRIVER', 'driver.rajesh')}
                 >
                   🚌 Driver: Rajesh Kumar
@@ -533,8 +538,8 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
 
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.78rem', padding: '8px', justifyContent: 'flex-start' }}
+                  className="btn btn-secondary demo-login-button"
+                  disabled={isLoading}
                   onClick={() => handleQuickDemoLogin('ADMIN', 'admin.gist')}
                 >
                   🛡️ Transport Admin Control

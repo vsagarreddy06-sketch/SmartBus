@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Bus, MapPin, Search, ShieldCheck, Clock, Navigation, AlertCircle, PhoneCall, Award, Users,
+  Bus, MapPin, Search, ShieldCheck, Clock, Navigation, AlertCircle, PhoneCall, Award,
   QrCode, FileText, CheckCircle2, ArrowRight, LogIn, UserPlus, Radio, Shield, Bell, Smartphone, Gauge, BarChart3
 } from 'lucide-react';
 import { MapView } from '../components/MapView';
@@ -37,9 +37,11 @@ export function PublicHome({
       bus.busNumber.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesRoute && matchesSearch;
   });
+  const onRouteCount = buses.filter((bus) => bus.status === 'ON_TRIP').length;
+  const offRouteCount = buses.length - onRouteCount;
 
   return (
-    <div ref={containerRef} style={{ maxWidth: '1240px', margin: '0 auto', padding: '24px 16px' }}>
+    <div ref={containerRef} className="page-shell public-home">
       {/* ============================================================
           VIEW 1: HOME OVERVIEW (Default / activeSubTab === 'home')
          ============================================================ */}
@@ -47,30 +49,31 @@ export function PublicHome({
         <>
           {/* Hero Section with GIST Branding & Image Overlay */}
           <div
+            className="public-hero"
             style={{
-              background: 'linear-gradient(135deg, rgba(13, 26, 45, 0.95), rgba(7, 15, 30, 0.98)), url("https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=1200&auto=format&fit=crop")',
+              backgroundImage: 'var(--hero-overlay), url("https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=1200&auto=format&fit=crop")',
               backgroundSize: 'cover',
               backgroundPosition: 'center',
               borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-cyan)',
-              padding: '48px 36px',
-              marginBottom: '32px',
-              boxShadow: 'var(--shadow-glow)',
+              border: '1px solid var(--border-light)',
+              padding: 'clamp(28px, 5vw, 56px)',
+              marginBottom: '24px',
+              boxShadow: 'var(--shadow-md)',
             }}
           >
             <div style={{ maxWidth: '800px' }}>
-              <div className="badge badge-live" style={{ marginBottom: '16px', fontSize: '0.8rem', padding: '6px 14px' }}>
-                Official Transport Platform • Geethanjali Institute of Science and Technology (GIST)
+              <div className="badge badge-stopped" style={{ marginBottom: '16px', fontSize: '0.8rem', padding: '6px 14px' }}>
+                Geethanjali Institute of Science and Technology
               </div>
-              <h1 className="hero-heading-xl" style={{ fontSize: '2.6rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '16px', color: '#ffffff' }}>
-                GIST SmartBus – Intelligent Campus Transport &amp; Digital Pass System
+              <h1 className="hero-heading-xl" style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 750, lineHeight: 1.12, marginBottom: '16px', color: 'var(--text-primary)' }}>
+                Campus transport, in one place.
               </h1>
-              <p style={{ fontSize: '1.08rem', color: 'var(--text-secondary)', marginBottom: '28px', lineHeight: 1.6 }}>
-                Providing real-time GPS bus tracking, estimated arrival times, and contactless digital transport pass verification for students, faculty, and staff across Nellore and surrounding districts.
+              <p style={{ fontSize: '1.02rem', color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: 1.6, maxWidth: '680px' }}>
+                Track campus buses, check route information and manage digital transport passes through the GIST SmartBus portal.
               </p>
 
               {/* Quick Route & Stop Search Tool */}
-              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', background: 'rgba(13, 26, 45, 0.88)', padding: '8px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-cyan)' }}>
+              <div className="public-search-bar" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', background: 'var(--bg-card)', padding: '8px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
                 <div style={{ flex: 1, minWidth: '200px', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 12px' }}>
                   <Search size={18} color="var(--accent-cyan)" style={{ flexShrink: 0 }} />
                   <input
@@ -78,14 +81,14 @@ export function PublicHome({
                     placeholder="Search stop name or bus no..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    style={{ background: 'transparent', border: 'none', color: '#fff', width: '100%', outline: 'none', fontSize: '0.92rem', minHeight: '36px' }}
+                    style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', outline: 'none', fontSize: '0.92rem', minHeight: '36px' }}
                     aria-label="Search bus stops or registration number"
                   />
                 </div>
                 <select
                   value={selectedRouteId}
                   onChange={(e) => setSelectedRouteId(e.target.value)}
-                  style={{ background: 'var(--bg-main)', color: '#fff', border: '1px solid var(--border-light)', borderRadius: '8px', padding: '8px 14px', outline: 'none', cursor: 'pointer', minHeight: '44px', width: '100%', maxWidth: '280px' }}
+                  style={{ background: 'var(--bg-main)', color: 'var(--text-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', padding: '8px 14px', outline: 'none', cursor: 'pointer', minHeight: '44px', width: '100%', maxWidth: '280px' }}
                   aria-label="Filter by route"
                 >
                   <option value="ALL">All GIST Campus Routes</option>
@@ -99,43 +102,43 @@ export function PublicHome({
 
           {/* Institutional Key Stats Bar */}
           <div className="grid-4" style={{ marginBottom: '32px' }}>
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--accent-cyan)' }}>
+            <div className="card public-stat-card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--accent-cyan)' }}>
               <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(6, 182, 212, 0.15)', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Bus size={24} />
               </div>
               <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{buses.length} Fleet Buses</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Full GPS Tracked Fleet</div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 750 }}>{buses.length}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Fleet vehicles</div>
               </div>
             </div>
 
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--accent-gold)' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="card public-stat-card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--status-live)' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(24, 128, 75, 0.1)', color: 'var(--status-live)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Navigation size={24} />
               </div>
               <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{routes.length} Active Routes</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Nellore, Kavali, Gudur &amp; Kovur</div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 750 }}>{onRouteCount}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Buses currently on route</div>
               </div>
             </div>
 
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--status-live)' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Clock size={24} />
+            <div className="card public-stat-card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--accent-gold)' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(164, 91, 18, 0.1)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Bus size={24} />
               </div>
               <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>98.6%</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>On-Time Arrival Accuracy</div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 750 }}>{offRouteCount}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Buses not currently on route</div>
               </div>
             </div>
 
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid #a855f7' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} />
+            <div className="card public-stat-card" style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '4px solid var(--accent-blue)' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(49, 93, 138, 0.1)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <MapPin size={24} />
               </div>
               <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>1,400+</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Registered Passengers</div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 750 }}>{routes.length}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Available routes</div>
               </div>
             </div>
           </div>
@@ -193,7 +196,7 @@ export function PublicHome({
                         </span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', fontSize: '0.82rem', marginTop: '12px', background: 'rgba(7, 15, 30, 0.6)', padding: '8px 12px', borderRadius: '8px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', fontSize: '0.82rem', marginTop: '12px', background: 'var(--bg-muted)', padding: '8px 12px', borderRadius: '8px' }}>
                         <div>
                           <span style={{ color: 'var(--text-dim)' }}>Next Stop:</span>
                           <div style={{ fontWeight: 700, color: 'var(--accent-gold)' }}>{bus.nextStopName}</div>
@@ -220,13 +223,13 @@ export function PublicHome({
           </div>
 
           {/* Section 2: GIST Digital Transport Pass Showcase */}
-          <div className="card" style={{ marginBottom: '32px', background: 'linear-gradient(135deg, #0d1a2d, #132238)', border: '1px solid var(--border-cyan)', padding: '32px' }}>
+          <div className="card" style={{ marginBottom: '32px', background: 'var(--bg-muted)', border: '1px solid var(--border-cyan)', padding: '32px' }}>
             <div className="grid-2" style={{ alignItems: 'center', gap: '32px' }}>
               <div>
                 <span className="badge badge-live" style={{ marginBottom: '12px' }}>
                   CONTACTLESS QR CODE VERIFICATION
                 </span>
-                <h2 style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '12px', color: '#fff' }}>
+                <h2 style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '12px', color: 'var(--text-primary)' }}>
                   Official GIST Digital Transport Pass
                 </h2>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '20px' }}>
@@ -234,15 +237,15 @@ export function PublicHome({
                 </p>
                 <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.9rem', marginBottom: '20px' }}>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <CheckCircle2 size={18} color="#34d399" />
+                    <CheckCircle2 size={18} color="var(--status-live)" />
                     Instant PDF Download &amp; High-Resolution Print Options
                   </li>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <CheckCircle2 size={18} color="#34d399" />
+                    <CheckCircle2 size={18} color="var(--status-live)" />
                     Real-time Status Sync (Active / Suspended / Expired)
                   </li>
                   <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <CheckCircle2 size={18} color="#34d399" />
+                    <CheckCircle2 size={18} color="var(--status-live)" />
                     100% Offline &amp; Mobile Camera Scannable
                   </li>
                 </ul>
@@ -251,7 +254,7 @@ export function PublicHome({
               {/* Pass Mockup Preview Box */}
               <div
                 style={{
-                  background: 'rgba(7, 15, 30, 0.9)',
+                  background: 'var(--bg-muted)',
                   border: '2px solid var(--border-cyan)',
                   borderRadius: 'var(--radius-md)',
                   padding: '24px',
@@ -273,7 +276,7 @@ export function PublicHome({
                     style={{ width: '70px', height: '80px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border-cyan)' }}
                   />
                   <div style={{ fontSize: '0.84rem' }}>
-                    <div style={{ fontWeight: 800, fontSize: '1rem', color: '#fff' }}>K. Ananya Sharma</div>
+                    <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>K. Ananya Sharma</div>
                     <div style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>Roll: 222G1A0501</div>
                     <div style={{ color: 'var(--text-secondary)' }}>Bus 01 • Kovur Stop</div>
                     <div style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--accent-cyan)', marginTop: '4px' }}>GIST-TP-2026-000001</div>
@@ -292,22 +295,22 @@ export function PublicHome({
               </div>
             </div>
             <div className="grid-3" style={{ gap: '20px' }}>
-              <div style={{ padding: '16px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+              <div style={{ padding: '16px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                 <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '8px', color: 'var(--accent-cyan)' }}>1. Submit Online Request</div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   Fill in your Roll Number, preferred pickup stop, branch, and parent contact details in the Student Portal.
                 </div>
               </div>
 
-              <div style={{ padding: '16px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+              <div style={{ padding: '16px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                 <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '8px', color: 'var(--accent-gold)' }}>2. Transport Desk Audit</div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   The GIST Transport Administrator verifies seat availability on your requested route and approves pass allocation.
                 </div>
               </div>
 
-              <div style={{ padding: '16px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '8px', color: '#34d399' }}>3. Receive Digital Pass</div>
+              <div style={{ padding: '16px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '8px', color: 'var(--status-live)' }}>3. Receive Digital Pass</div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                   Your Digital Pass is generated automatically in your profile and ready for daily boarding verification.
                 </div>
@@ -351,14 +354,14 @@ export function PublicHome({
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ padding: '12px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
+                <div style={{ padding: '12px', background: 'var(--bg-muted)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-dim)' }}>Transport Desk Hotline</div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginTop: '2px' }}>{collegeInfo.helpline}</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }}>{collegeInfo.helpline}</div>
                 </div>
 
-                <div style={{ padding: '12px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '8px', borderLeft: '3px solid var(--accent-gold)' }}>
+                <div style={{ padding: '12px', background: 'var(--bg-muted)', borderRadius: '8px', borderLeft: '3px solid var(--accent-gold)' }}>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-dim)' }}>Transport Controller Head</div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
                     {collegeInfo.transportHead}
                   </div>
                 </div>
@@ -378,9 +381,9 @@ export function PublicHome({
       {activeSubTab === 'tracking' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Header Banner */}
-          <div className="card" style={{ background: 'linear-gradient(135deg, #0d1a2d, #132238)', border: '1px solid var(--border-cyan)', padding: '24px' }}>
+          <div className="card" style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-cyan)', padding: '24px' }}>
             <div className="badge badge-live" style={{ marginBottom: '8px' }}>REAL-TIME FLEET GPS TRACKING</div>
-            <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+            <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
               Live Bus Tracking Map
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: '700px' }}>
@@ -390,14 +393,14 @@ export function PublicHome({
 
           {/* Quick Route & Stop Search Tool */}
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', background: 'var(--bg-card)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-cyan)' }}>
-            <div style={{ flex: 1, minWidth: '220px', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 12px', background: 'rgba(7,15,30,0.8)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
+            <div style={{ flex: 1, minWidth: '220px', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 12px', background: 'var(--bg-muted)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
               <Search size={18} color="var(--accent-cyan)" style={{ flexShrink: 0 }} />
               <input
                 type="text"
                 placeholder="Search by stop name or bus registration number..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ background: 'transparent', border: 'none', color: '#fff', width: '100%', outline: 'none', fontSize: '0.92rem', minHeight: '40px' }}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', outline: 'none', fontSize: '0.92rem', minHeight: '40px' }}
                 aria-label="Search bus stops or registration number"
               />
             </div>
@@ -456,7 +459,7 @@ export function PublicHome({
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                         <div>
-                          <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>{bus.name}</h4>
+                          <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>{bus.name}</h4>
                           <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
                             Reg: <strong style={{ color: 'var(--accent-cyan)' }}>{bus.busNumber}</strong> • Driver: {bus.driverName} ({bus.driverPhone})
                           </div>
@@ -466,14 +469,14 @@ export function PublicHome({
                         </span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', fontSize: '0.84rem', marginTop: '12px', background: 'rgba(7, 15, 30, 0.6)', padding: '10px 14px', borderRadius: '8px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', fontSize: '0.84rem', marginTop: '12px', background: 'var(--bg-muted)', padding: '10px 14px', borderRadius: '8px' }}>
                         <div>
                           <span style={{ color: 'var(--text-dim)', fontSize: '0.76rem' }}>Next Stop:</span>
                           <div style={{ fontWeight: 700, color: 'var(--accent-gold)' }}>{bus.nextStopName}</div>
                         </div>
                         <div>
                           <span style={{ color: 'var(--text-dim)', fontSize: '0.76rem' }}>Campus ETA:</span>
-                          <div style={{ fontWeight: 800, color: '#34d399' }}>{bus.etaCollege}</div>
+                          <div style={{ fontWeight: 800, color: 'var(--status-live)' }}>{bus.etaCollege}</div>
                         </div>
                         <div>
                           <span style={{ color: 'var(--text-dim)', fontSize: '0.76rem' }}>Speed:</span>
@@ -505,9 +508,9 @@ export function PublicHome({
       {activeSubTab === 'pass-info' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Header Banner */}
-          <div className="card" style={{ background: 'linear-gradient(135deg, #0d1a2d, #132238)', border: '1px solid var(--border-cyan)', padding: '28px' }}>
+          <div className="card" style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-cyan)', padding: '28px' }}>
             <div className="badge badge-live" style={{ marginBottom: '8px' }}>CONTACTLESS QR VERIFICATION</div>
-            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
               Digital Transport Pass Portal
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: '720px' }}>
@@ -517,13 +520,13 @@ export function PublicHome({
 
           {/* Guest Unauthenticated Warning Box (Required by User Prompt) */}
           {!currentUser && (
-            <div className="card" style={{ borderLeft: '4px solid var(--accent-cyan)', padding: '24px', background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(13, 26, 45, 0.95))', boxShadow: '0 0 20px rgba(6, 182, 212, 0.15)' }}>
+            <div className="card" style={{ borderLeft: '4px solid var(--accent-cyan)', padding: '24px', background: 'var(--bg-muted)', boxShadow: '0 0 20px rgba(6, 182, 212, 0.15)' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
                 <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(6, 182, 212, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <AlertCircle size={26} color="var(--accent-cyan)" />
                 </div>
                 <div style={{ flex: 1, minWidth: '240px' }}>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px', color: '#fff' }}>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px', color: 'var(--text-primary)' }}>
                     Student Authentication Required
                   </h3>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginBottom: '16px', lineHeight: '1.5' }}>
@@ -545,7 +548,7 @@ export function PublicHome({
           <div className="card" style={{ padding: '32px', background: 'var(--bg-card)', border: '1px solid var(--border-light)' }}>
             <div className="grid-2" style={{ alignItems: 'center', gap: '32px' }}>
               <div>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '14px', color: '#fff' }}>
+                <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '14px', color: 'var(--text-primary)' }}>
                   Features of GIST Digital Pass
                 </h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: '1.6', marginBottom: '20px' }}>
@@ -555,7 +558,7 @@ export function PublicHome({
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                     <QrCode size={20} color="var(--accent-cyan)" style={{ flexShrink: 0, marginTop: '2px' }} />
                     <div>
-                      <strong style={{ color: '#fff', fontSize: '0.92rem' }}>Dynamic SVG QR Verification:</strong>
+                      <strong style={{ color: 'var(--text-primary)', fontSize: '0.92rem' }}>Dynamic SVG QR Verification:</strong>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>Faculty inspectors scan your phone screen using any camera for 100% accurate boarding checks.</div>
                     </div>
                   </div>
@@ -563,15 +566,15 @@ export function PublicHome({
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                     <FileText size={20} color="var(--accent-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />
                     <div>
-                      <strong style={{ color: '#fff', fontSize: '0.92rem' }}>Instant PDF &amp; Print Options:</strong>
+                      <strong style={{ color: 'var(--text-primary)', fontSize: '0.92rem' }}>Instant PDF &amp; Print Options:</strong>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>Download official PDF or print a hardcopy pass directly from your student dashboard.</div>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <ShieldCheck size={20} color="#34d399" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <ShieldCheck size={20} color="var(--status-live)" style={{ flexShrink: 0, marginTop: '2px' }} />
                     <div>
-                      <strong style={{ color: '#fff', fontSize: '0.92rem' }}>Automated Status Sync:</strong>
+                      <strong style={{ color: 'var(--text-primary)', fontSize: '0.92rem' }}>Automated Status Sync:</strong>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>Status automatically updates to ACTIVE, EXPIRED, or SUSPENDED based on transport desk records.</div>
                     </div>
                   </div>
@@ -581,7 +584,7 @@ export function PublicHome({
               {/* Sample Pass Mockup Preview */}
               <div
                 style={{
-                  background: 'linear-gradient(135deg, #070f1e, #0d1a2d)',
+                  background: 'var(--bg-muted)',
                   border: '2px solid var(--border-cyan)',
                   borderRadius: 'var(--radius-lg)',
                   padding: '24px',
@@ -592,7 +595,7 @@ export function PublicHome({
                   <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     GEETHANJALI INSTITUTE OF SCIENCE &amp; TECH
                   </div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }}>
                     Digital Transport Pass
                   </div>
                 </div>
@@ -605,7 +608,7 @@ export function PublicHome({
                       style={{ width: '64px', height: '74px', borderRadius: '8px', objectFit: 'cover', border: '2px solid var(--accent-cyan)' }}
                     />
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#fff' }}>K. Ananya</div>
+                      <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>K. Ananya</div>
                       <div style={{ color: 'var(--accent-gold)', fontSize: '0.8rem', fontWeight: 700 }}>222G1A0501</div>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>CSE (3rd Year)</div>
                     </div>
@@ -628,9 +631,9 @@ export function PublicHome({
       {activeSubTab === 'apply-info' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Header Banner */}
-          <div className="card" style={{ background: 'linear-gradient(135deg, #0d1a2d, #132238)', border: '1px solid var(--border-cyan)', padding: '28px' }}>
+          <div className="card" style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-cyan)', padding: '28px' }}>
             <div className="badge badge-live" style={{ marginBottom: '8px' }}>STUDENT REGISTRATION</div>
-            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
               Transport Pass Application Portal
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: '720px' }}>
@@ -640,13 +643,13 @@ export function PublicHome({
 
           {/* Guest Unauthenticated Warning Box (Required by User Prompt) */}
           {!currentUser && (
-            <div className="card" style={{ borderLeft: '4px solid var(--accent-gold)', padding: '24px', background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(13, 26, 45, 0.95))', boxShadow: '0 0 20px rgba(245, 158, 11, 0.15)' }}>
+            <div className="card" style={{ borderLeft: '4px solid var(--accent-gold)', padding: '24px', background: 'var(--bg-muted)', boxShadow: '0 0 20px rgba(245, 158, 11, 0.15)' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
                 <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <AlertCircle size={26} color="var(--accent-gold)" />
                 </div>
                 <div style={{ flex: 1, minWidth: '240px' }}>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px', color: '#fff' }}>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px', color: 'var(--text-primary)' }}>
                     Student Account Required
                   </h3>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginBottom: '16px', lineHeight: '1.5' }}>
@@ -683,7 +686,7 @@ export function PublicHome({
             </div>
 
             <div className="grid-3" style={{ gap: '20px', marginBottom: '24px' }}>
-              <div style={{ padding: '18px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+              <div style={{ padding: '18px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                 <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent-cyan)', marginBottom: '8px' }}>
                   Step 1: Student Account
                 </div>
@@ -692,7 +695,7 @@ export function PublicHome({
                 </p>
               </div>
 
-              <div style={{ padding: '18px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+              <div style={{ padding: '18px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                 <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent-gold)', marginBottom: '8px' }}>
                   Step 2: Route &amp; Stop Selection
                 </div>
@@ -701,8 +704,8 @@ export function PublicHome({
                 </p>
               </div>
 
-              <div style={{ padding: '18px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#34d399', marginBottom: '8px' }}>
+              <div style={{ padding: '18px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--status-live)', marginBottom: '8px' }}>
                   Step 3: Desk Audit &amp; Issuance
                 </div>
                 <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -712,7 +715,7 @@ export function PublicHome({
             </div>
 
             <div style={{ padding: '16px 20px', background: 'rgba(6, 182, 212, 0.1)', borderRadius: '10px', border: '1px solid var(--border-cyan)', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-              <strong style={{ color: '#fff' }}>Transport Desk Support:</strong> Have questions regarding route fees or seat availability? Contact GIST Transport Office at <strong>{collegeInfo.helpline || '+91 8622 231234'}</strong>.
+              <strong style={{ color: 'var(--text-primary)' }}>Transport Desk Support:</strong> Have questions regarding route fees or seat availability? Contact GIST Transport Office at <strong>{collegeInfo.helpline || '+91 8622 231234'}</strong>.
             </div>
           </div>
         </div>
@@ -724,9 +727,9 @@ export function PublicHome({
       {activeSubTab === 'features' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Header Banner */}
-          <div className="card" style={{ background: 'linear-gradient(135deg, #0d1a2d, #132238)', border: '1px solid var(--border-cyan)', padding: '28px' }}>
+          <div className="card" style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-cyan)', padding: '28px' }}>
             <div className="badge badge-live" style={{ marginBottom: '8px' }}>SMART TRANSPORTATION SYSTEM</div>
-            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
               GIST SmartBus Platform Core Features
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: '740px' }}>
@@ -741,7 +744,7 @@ export function PublicHome({
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(6, 182, 212, 0.15)', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <MapPin size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Real-Time GPS Tracking
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -754,7 +757,7 @@ export function PublicHome({
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <QrCode size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Digital Transport Pass
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -764,10 +767,10 @@ export function PublicHome({
 
             {/* Feature 3: QR Verification */}
             <div className="card" style={{ borderLeft: '4px solid #10b981' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(24, 128, 75, 0.1)', color: 'var(--status-live)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <ShieldCheck size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 QR Verification
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -777,10 +780,10 @@ export function PublicHome({
 
             {/* Feature 4: Live ETA Predictions */}
             <div className="card" style={{ borderLeft: '4px solid #a855f7' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(49, 93, 138, 0.1)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <Clock size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Live ETA Predictions
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -790,10 +793,10 @@ export function PublicHome({
 
             {/* Feature 5: Student Notifications */}
             <div className="card" style={{ borderLeft: '4px solid #3b82f6' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(49, 93, 138, 0.1)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <Bell size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Student Notifications
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -803,10 +806,10 @@ export function PublicHome({
 
             {/* Feature 6: Driver Tracking */}
             <div className="card" style={{ borderLeft: '4px solid #f43f5e' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(244, 63, 94, 0.15)', color: '#fb7185', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(180, 35, 24, 0.1)', color: 'var(--status-maintenance)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <Smartphone size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Driver Tracking Console
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
@@ -819,7 +822,7 @@ export function PublicHome({
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(2, 132, 199, 0.15)', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
                 <BarChart3 size={22} />
               </div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Transport Administration
               </h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>

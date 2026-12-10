@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Bus, MapPin, Users, Navigation, Plus, Trash2, Edit3, Bell, BarChart3, Settings, ShieldCheck, Phone, CheckCircle, AlertTriangle, QrCode, History, Lock, Unlock, Shield, Search, Filter, FileText, CheckCircle2, XCircle, ClipboardList } from 'lucide-react';
 import { MapView } from '../components/MapView';
 
@@ -27,6 +27,24 @@ export function AdminPortal({
 }) {
   const [activeTab, setActiveTab] = useState(activeSubTab || 'fleet');
   const [verifications, setVerifications] = useState([]);
+  const [verificationError, setVerificationError] = useState('');
+
+  const loadVerifications = useCallback(async () => {
+    setVerificationError('');
+    try {
+      const res = await fetch('/api/passes/verifications');
+      if (!res.ok) {
+        throw new Error(`Request failed (${res.status})`);
+      }
+      const data = await res.json();
+      if (!Array.isArray(data)) {
+        throw new Error('The server returned an invalid verification log response.');
+      }
+      setVerifications(data);
+    } catch (error) {
+      setVerificationError(error instanceof Error ? error.message : 'Unable to load verification logs.');
+    }
+  }, []);
 
   // Sync activeSubTab prop with internal activeTab
   useEffect(() => {
@@ -34,6 +52,12 @@ export function AdminPortal({
       setActiveTab(activeSubTab);
     }
   }, [activeSubTab]);
+
+  useEffect(() => {
+    if (activeSubTab === 'boarding-logs' || activeSubTab === 'audit-logs') {
+      loadVerifications();
+    }
+  }, [activeSubTab, loadVerifications]);
 
   // Search & Filter States for Data Tables
   const [busSearch, setBusSearch] = useState('');
@@ -47,6 +71,9 @@ export function AdminPortal({
   const [showRouteModal, setShowRouteModal] = useState(false);
   const [showDriverModal, setShowDriverModal] = useState(false);
   const [showStudentModal, setShowStudentModal] = useState(false);
+  const [isAddingBus, setIsAddingBus] = useState(false);
+  const [busSubmitError, setBusSubmitError] = useState('');
+  const [busSuccessMessage, setBusSuccessMessage] = useState('');
 
   // Form States
   const [busForm, setBusForm] = useState({ name: '', busNumber: '', routeId: routes[0]?.id || '', driverName: '', capacity: 55 });
@@ -84,11 +111,23 @@ export function AdminPortal({
   });
 
   // Add Handlers
-  const handleCreateBus = (e) => {
+  const handleCreateBus = async (e) => {
     e.preventDefault();
-    onAddBus(busForm);
-    setShowBusModal(false);
-    setBusForm({ name: '', busNumber: '', routeId: routes[0]?.id || '', driverName: '', capacity: 55 });
+    setBusSubmitError('');
+    setBusSuccessMessage('');
+    setIsAddingBus(true);
+
+    try {
+      const savedBus = await onAddBus(busForm);
+      setBusSuccessMessage(`${savedBus?.name || busForm.name} was registered successfully.`);
+      setShowBusModal(false);
+      setBusForm({ name: '', busNumber: '', routeId: routes[0]?.id || '', driverName: '', capacity: 55 });
+    } catch (error) {
+      const details = error instanceof Error ? error.message : 'Please try again.';
+      setBusSubmitError(`Unable to register this bus. ${details}`);
+    } finally {
+      setIsAddingBus(false);
+    }
   };
 
   const handleCreateRoute = (e) => {
@@ -136,16 +175,8 @@ export function AdminPortal({
     alert(`Pass ${newStatus === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} successfully! Student will be notified.`);
   };
 
-  const loadVerifications = async () => {
-    try {
-      const res = await fetch('/api/passes/verifications');
-      const data = await res.json();
-      setVerifications(data);
-    } catch(err) {}
-  };
-
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '24px 16px' }}>
+    <div className="page-shell" style={{ maxWidth: '1240px' }}>
       <div
         style={{
           display: 'flex',
@@ -170,35 +201,6 @@ export function AdminPortal({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', overflowX: 'auto', padding: '4px 0', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-          <button className={`role-nav-link ${activeTab === 'fleet' ? 'active' : ''}`} onClick={() => setActiveTab('fleet')}>
-            <MapPin size={14} /> <span style={{whiteSpace:'nowrap'}}>Fleet Map</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'buses' ? 'active' : ''}`} onClick={() => setActiveTab('buses')}>
-            <Bus size={14} /> <span style={{whiteSpace:'nowrap'}}>Buses ({buses.length})</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'routes' ? 'active' : ''}`} onClick={() => setActiveTab('routes')}>
-            <Navigation size={14} /> <span style={{whiteSpace:'nowrap'}}>Routes ({routes.length})</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'drivers' ? 'active' : ''}`} onClick={() => setActiveTab('drivers')}>
-            <Users size={14} /> <span style={{whiteSpace:'nowrap'}}>Drivers ({drivers.length})</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'students' ? 'active' : ''}`} onClick={() => setActiveTab('students')}>
-            <Users size={14} /> <span style={{whiteSpace:'nowrap'}}>Students ({students.length})</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'verifications' || activeTab === 'boarding-logs' ? 'active' : ''}`} onClick={() => { setActiveTab('verifications'); loadVerifications(); }}>
-            <History size={14} /> <span style={{whiteSpace:'nowrap'}}>Boarding Audits</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'broadcast' ? 'active' : ''}`} onClick={() => setActiveTab('broadcast')}>
-            <Bell size={14} /> <span style={{whiteSpace:'nowrap'}}>Alerts</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'reports' || activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>
-            <BarChart3 size={14} /> <span style={{whiteSpace:'nowrap'}}>Reports</span>
-          </button>
-          <button className={`role-nav-link ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => setActiveTab('settings')}>
-            <Settings size={14} /> <span style={{whiteSpace:'nowrap'}}>Settings</span>
-          </button>
-        </div>
       </div>
 
       {activeTab === 'fleet' && (
@@ -208,19 +210,19 @@ export function AdminPortal({
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Total Registered Buses</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: '2px' }}>{buses.length}</div>
             </div>
-            <div className="card" style={{ borderLeft: '4px solid #10b981' }}>
+            <div className="card" style={{ borderLeft: '4px solid var(--status-live)' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Buses Currently On Trip</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#34d399', marginTop: '2px' }}>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--status-live)', marginTop: '2px' }}>
                 {buses.filter((b) => b.status === 'ON_TRIP').length}
               </div>
             </div>
             <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Active Transport Routes</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>{routes.length}</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-gold)', marginTop: '2px' }}>{routes.length}</div>
             </div>
             <div className="card" style={{ borderLeft: '4px solid #a855f7' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Registered Transport Students</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#c084fc', marginTop: '2px' }}>{students.length}</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-blue)', marginTop: '2px' }}>{students.length}</div>
             </div>
           </div>
 
@@ -245,21 +247,39 @@ export function AdminPortal({
               College Bus Fleet Directory ({filteredBuses.length})
             </div>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(7, 15, 30, 0.6)', padding: '0 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)', minHeight: '44px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-muted)', padding: '0 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)', minHeight: '44px' }}>
                 <Search size={16} color="var(--accent-cyan)" />
                 <input
                   type="text"
                   placeholder="Search buses..."
                   value={busSearch}
                   onChange={(e) => setBusSearch(e.target.value)}
-                  style={{ background: 'transparent', border: 'none', color: '#fff', outline: 'none', fontSize: '0.85rem', minWidth: '120px' }}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', fontSize: '0.85rem', minWidth: '120px' }}
                 />
               </div>
-              <button className="btn btn-primary" onClick={() => setShowBusModal(true)}>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setBusSubmitError('');
+                  setBusSuccessMessage('');
+                  setShowBusModal(true);
+                }}
+              >
                 <Plus size={16} /> Add New Bus
               </button>
             </div>
           </div>
+
+          {busSuccessMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.4)', color: '#6ee7b7' }}
+            >
+              <CheckCircle2 size={18} />
+              {busSuccessMessage}
+            </div>
+          )}
 
           <div className="responsive-table">
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem', textAlign: 'left' }}>
@@ -312,10 +332,10 @@ export function AdminPortal({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {routes.map((route) => (
-              <div key={route.id} style={{ padding: '16px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+              <div key={route.id} style={{ padding: '16px', background: 'var(--bg-muted)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>{route.name}</h3>
+                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>{route.name}</h3>
                     <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
                       Distance: <strong>{route.totalDistance}</strong> • Duration: <strong>{route.averageDuration}</strong>
                     </div>
@@ -346,14 +366,14 @@ export function AdminPortal({
               Bus Drivers Staff Directory ({filteredDrivers.length})
             </div>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(7, 15, 30, 0.6)', padding: '0 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-muted)', padding: '0 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
                 <Search size={16} color="var(--accent-cyan)" />
                 <input
                   type="text"
                   placeholder="Search drivers..."
                   value={driverSearch}
                   onChange={(e) => setDriverSearch(e.target.value)}
-                  style={{ background: 'transparent', border: 'none', color: '#fff', outline: 'none', fontSize: '0.85rem' }}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', fontSize: '0.85rem' }}
                 />
               </div>
               <button className="btn btn-primary" onClick={() => setShowDriverModal(true)}>
@@ -378,7 +398,7 @@ export function AdminPortal({
                 {filteredDrivers.map((d) => (
                   <tr key={d.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                     <td style={{ padding: '12px', fontWeight: 700 }}>{d.name}</td>
-                    <td style={{ padding: '12px', color: '#34d399', fontWeight: 700 }}>{d.phone}</td>
+                    <td style={{ padding: '12px', color: 'var(--status-live)', fontWeight: 700 }}>{d.phone}</td>
                     <td style={{ padding: '12px' }}>{d.licenseNo}</td>
                     <td style={{ padding: '12px', color: 'var(--accent-cyan)' }}>{d.assignedBusName}</td>
                     <td style={{ padding: '12px' }}>{d.experienceYears} Years</td>
@@ -403,14 +423,14 @@ export function AdminPortal({
               Student Transport Allocations & Digital Passes ({filteredStudents.length})
             </div>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(7, 15, 30, 0.6)', padding: '0 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-muted)', padding: '0 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
                 <Search size={16} color="var(--accent-cyan)" />
                 <input
                   type="text"
                   placeholder="Search student or roll no..."
                   value={studentSearch}
                   onChange={(e) => setStudentSearch(e.target.value)}
-                  style={{ background: 'transparent', border: 'none', color: '#fff', outline: 'none', fontSize: '0.85rem' }}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', fontSize: '0.85rem' }}
                 />
               </div>
 
@@ -498,6 +518,12 @@ export function AdminPortal({
               Refresh Logs
             </button>
           </div>
+
+          {verificationError && (
+            <div className="audit-error" role="alert">
+              Unable to load verification logs: {verificationError}
+            </div>
+          )}
 
           <div className="responsive-table">
             {verifications.length === 0 ? (
@@ -606,21 +632,25 @@ export function AdminPortal({
             <div className="card-header">
               <div className="card-title">
                 <BarChart3 size={20} color="var(--accent-cyan)" />
-                Route Efficiency & On-Time Performance
+                Live Buses by Route
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {routes.map((r) => (
-                <div key={r.id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
-                    <span>{r.name}</span>
-                    <strong style={{ color: '#34d399' }}>96.8% On-Time</strong>
+              {routes.map((r) => {
+                const activeBusesOnRoute = buses.filter((bus) => bus.routeId === r.id && bus.status === 'ON_TRIP').length;
+                const fleetShare = buses.length ? (activeBusesOnRoute / buses.length) * 100 : 0;
+                return (
+                  <div key={r.id}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
+                      <span>{r.name}</span>
+                      <strong style={{ color: 'var(--status-live)' }}>{activeBusesOnRoute} active</strong>
+                    </div>
+                    <div style={{ width: '100%', height: '8px', background: 'var(--bg-muted)', borderRadius: '4px', overflow: 'hidden' }}>
+                      <div style={{ width: `${fleetShare}%`, height: '100%', background: 'var(--status-live)' }} />
+                    </div>
                   </div>
-                  <div style={{ width: '100%', height: '8px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: '96.8%', height: '100%', background: 'linear-gradient(90deg, #0284c7, #06b6d4)' }} />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -633,15 +663,15 @@ export function AdminPortal({
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {buses.map((b) => {
-                const percent = Math.round((b.assignedStudentsCount / b.capacity) * 100);
+                const percent = b.capacity > 0 ? Math.round((b.assignedStudentsCount / b.capacity) * 100) : 0;
                 return (
                   <div key={b.id}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
                       <span>{b.name} ({b.busNumber})</span>
-                      <strong style={{ color: percent > 90 ? '#f59e0b' : '#34d399' }}>{percent}% Capacity ({b.assignedStudentsCount}/{b.capacity})</strong>
+                      <strong style={{ color: percent > 90 ? 'var(--accent-gold)' : 'var(--status-live)' }}>{percent}% Capacity ({b.assignedStudentsCount}/{b.capacity})</strong>
                     </div>
-                    <div style={{ width: '100%', height: '8px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div style={{ width: `${percent}%`, height: '100%', background: percent > 90 ? 'linear-gradient(90deg, #f59e0b, #ef4444)' : 'linear-gradient(90deg, #059669, #10b981)' }} />
+                    <div style={{ width: '100%', height: '8px', background: 'var(--bg-muted)', borderRadius: '4px', overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.min(percent, 100)}%`, height: '100%', background: percent > 90 ? 'var(--accent-gold)' : 'var(--status-live)' }} />
                     </div>
                   </div>
                 );
@@ -712,7 +742,7 @@ export function AdminPortal({
 
       {/* --- ADD BUS MODAL --- */}
       {showBusModal && (
-        <div className="modal-overlay" onClick={() => setShowBusModal(false)}>
+        <div className="modal-overlay" onClick={() => { if (!isAddingBus) setShowBusModal(false); }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: '1.2rem', marginBottom: '16px', fontWeight: 800 }}>Add New College Bus</h3>
             <form onSubmit={handleCreateBus} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -739,9 +769,20 @@ export function AdminPortal({
                   </select>
                 </div>
               </div>
+              {busSubmitError && (
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#fca5a5', fontSize: '0.88rem' }}
+                >
+                  {busSubmitError}
+                </div>
+              )}
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '6px' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowBusModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Register Bus</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowBusModal(false)} disabled={isAddingBus}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={isAddingBus}>
+                  {isAddingBus ? 'Registering Bus...' : 'Register Bus'}
+                </button>
               </div>
             </form>
           </div>

@@ -167,6 +167,8 @@ function MapControlsHandler({ onRecenter, isFullscreen, onToggleFullscreen }) {
 
 export function MapView({ buses = [], selectedBusId = null, routes = [], activeRouteId = null, height = '500px' }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [tileLayerRetry, setTileLayerRetry] = useState(0);
+  const [mapLoadError, setMapLoadError] = useState(false);
 
   const gistCampusCoords = [14.4882639, 79.9552124];
 
@@ -186,6 +188,11 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
 
   const handleRecenter = (mapInstance) => {
     mapInstance.flyTo([mapCenter.lat, mapCenter.lng], mapCenter.zoom, { duration: 1 });
+  };
+
+  const handleMapRetry = () => {
+    setMapLoadError(false);
+    setTileLayerRetry((retryCount) => retryCount + 1);
   };
 
   return (
@@ -211,8 +218,10 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
         style={{ width: '100%', height: '100%' }}
       >
         <TileLayer
+          key={tileLayerRetry}
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          eventHandlers={{ tileerror: () => setMapLoadError(true) }}
         />
 
         <MapRecenter center={mapCenter} />
@@ -248,14 +257,14 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
                 >
                   <Popup>
                     <div style={{ padding: '4px' }}>
-                      <div style={{ fontSize: '0.75rem', color: '#f59e0b', fontWeight: 800 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--accent-gold)', fontWeight: 800 }}>
                         Stop #{stop.sequence}
                       </div>
-                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff', margin: '2px 0' }}>
+                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', margin: '2px 0' }}>
                         {stop.name}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                        Pickup Time: <strong style={{ color: '#fff' }}>{stop.time}</strong>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        Pickup Time: <strong style={{ color: 'var(--text-primary)' }}>{stop.time}</strong>
                       </div>
                     </div>
                   </Popup>
@@ -268,21 +277,21 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
         <Marker position={gistCampusCoords} icon={createGistCampusIcon()}>
           <Popup>
             <div style={{ textAlign: 'center', padding: '6px' }}>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#10b981' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--status-live)' }}>
                 Geethanjali Institute of Science & Technology (GIST)
               </div>
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '4px' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
                 3rd Mile, Nellore-Bombay Highway, Gangavaram (V), Kovur (M), SPSR Nellore, AP 524137
               </p>
               <a
                 href="https://www.google.com/maps/dir/?api=1&destination=14.4882639%2C79.9552124"
                 target="_blank"
                 rel="noreferrer"
-                style={{ color: '#38bdf8', fontSize: '0.8rem' }}
+                style={{ color: 'var(--accent-cyan)', fontSize: '0.8rem' }}
               >
                 Get directions
               </a>
-              <div style={{ marginTop: '6px', fontSize: '0.75rem', color: '#06b6d4', fontWeight: 700 }}>
+              <div style={{ marginTop: '6px', fontSize: '0.75rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
                 Main Campus Transport Destination
               </div>
             </div>
@@ -302,36 +311,36 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
               <Popup>
                 <div style={{ padding: '6px', minWidth: '190px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>{bus.name}</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>{bus.name}</span>
                     <span
                       style={{
                         fontSize: '0.7rem',
                         padding: '2px 6px',
                         borderRadius: '4px',
                         fontWeight: 800,
-                        background: bus.status === 'ON_TRIP' ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-                        color: bus.status === 'ON_TRIP' ? '#34d399' : '#fbbf24',
+                        background: bus.status === 'ON_TRIP' ? 'var(--badge-live-bg)' : 'var(--badge-delayed-bg)',
+                        color: bus.status === 'ON_TRIP' ? 'var(--badge-live-text)' : 'var(--badge-delayed-text)',
                       }}
                     >
                       {bus.status}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '0.82rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <div>
-                      Registration: <strong style={{ color: '#fff' }}>{bus.busNumber}</strong>
+                      Registration: <strong style={{ color: 'var(--text-primary)' }}>{bus.busNumber}</strong>
                     </div>
                     <div>
-                      Driver: <strong style={{ color: '#fff' }}>{bus.driverName}</strong> ({bus.driverPhone})
+                      Driver: <strong style={{ color: 'var(--text-primary)' }}>{bus.driverName}</strong> ({bus.driverPhone})
                     </div>
                     <div>
-                      Current Speed: <strong style={{ color: '#06b6d4' }}>{bus.speed} km/h</strong>
+                      Current Speed: <strong style={{ color: 'var(--accent-cyan)' }}>{bus.speed} km/h</strong>
                     </div>
                     <div>
-                      Next Stop: <strong style={{ color: '#f59e0b' }}>{bus.nextStopName}</strong>
+                      Next Stop: <strong style={{ color: 'var(--accent-gold)' }}>{bus.nextStopName}</strong>
                     </div>
                     <div>
-                      ETA Campus: <strong style={{ color: '#34d399' }}>{bus.etaCollege}</strong>
+                      ETA Campus: <strong style={{ color: 'var(--status-live)' }}>{bus.etaCollege}</strong>
                     </div>
                   </div>
                 </div>
@@ -340,6 +349,18 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
           );
         })}
       </MapContainer>
+      {mapLoadError && (
+        <div
+          role="alert"
+          aria-live="polite"
+          style={{ position: 'absolute', top: '12px', left: '12px', right: '12px', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(7, 15, 30, 0.96)', border: '1px solid rgba(245, 158, 11, 0.6)', color: '#fff', fontSize: '0.85rem' }}
+        >
+          <span>Map tiles could not be loaded. Check your connection and try again.</span>
+          <button type="button" className="btn btn-secondary" onClick={handleMapRetry}>
+            Retry Map
+          </button>
+        </div>
+      )}
     </div>
   );
 }

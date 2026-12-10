@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Bus, Shield, UserCheck, Navigation, Bell, MapPin, X, Radio,
   LogIn, LogOut, User, ShieldCheck, QrCode, FileText, History,
-  BarChart3, Settings, Menu, List, Check, CheckCheck,
+  BarChart3, Settings, Menu, Lock, Check, CheckCheck, Moon, Sun,
 } from 'lucide-react';
 
 export function Header({
@@ -15,6 +15,8 @@ export function Header({
   onLogout,
   buses,
   notifications,
+  theme,
+  onToggleTheme,
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -52,49 +54,44 @@ export function Header({
   // Role Navigation Items Definition
   const roleNavItems = {
     public: [
-      { id: 'home',       label: 'Home Overview',          icon: Navigation },
-      { id: 'tracking',   label: 'Live Bus Tracking',      icon: MapPin },
-      { id: 'pass-info',  label: 'Digital Transport Pass', icon: QrCode },
-      { id: 'apply-info', label: 'Transport Application',  icon: FileText },
-      { id: 'features',   label: 'Fleet Features',         icon: Bus },
+      { id: 'home',       label: 'Home',             icon: Navigation },
+      { id: 'tracking',   label: 'Track buses',      icon: MapPin },
+      { id: 'pass-info',  label: 'Digital pass',     icon: QrCode },
+      { id: 'apply-info', label: 'Apply for transit',icon: FileText },
+      { id: 'features',   label: 'Fleet features',   icon: Bus },
     ],
     student: [
-      { id: 'dashboard',          label: 'Dashboard',        icon: Navigation },
-      { id: 'track-bus',          label: 'Track Bus',        icon: MapPin },
-      { id: 'digital-pass',       label: 'Digital Pass',     icon: QrCode },
-      { id: 'apply-transport',    label: 'Apply Transport',  icon: FileText },
-      { id: 'notifications',      label: 'Notifications',    icon: Bell },
-      { id: 'transport-history',  label: 'Boarding History', icon: History },
-      { id: 'profile',            label: 'Profile Settings', icon: User },
+      { id: 'dashboard',          label: 'Overview',          icon: Navigation },
+      { id: 'track-bus',          label: 'Track my bus',       icon: MapPin },
+      { id: 'digital-pass',       label: 'Digital pass',       icon: QrCode },
+      { id: 'apply-transport',    label: 'Apply for transport',icon: FileText },
+      { id: 'notifications',      label: 'Alerts',             icon: Bell },
+      { id: 'transport-history',  label: 'Boarding history',   icon: History },
+      { id: 'profile',            label: 'My profile',         icon: User },
     ],
     driver: [
-      { id: 'dashboard',       label: 'Dashboard',       icon: Navigation },
-      { id: 'current-trip',    label: 'Current Trip',    icon: Bus },
-      { id: 'route-waypoints', label: 'Route Stops',     icon: MapPin },
-      { id: 'boarding-check',  label: 'Boarding Count',  icon: UserCheck },
-      { id: 'driver-alerts',   label: 'Broadcast Alerts',icon: Bell },
-      { id: 'trip-history',    label: 'Trip Logs',       icon: History },
-      { id: 'driver-profile',  label: 'Driver Profile',  icon: User },
+      { id: 'dashboard',       label: 'Overview',       icon: Navigation },
+      { id: 'current-trip',    label: 'Trip controls',  icon: Bus },
+      { id: 'route-waypoints', label: 'Route & stops',  icon: MapPin },
+      { id: 'driver-alerts',   label: 'Send an alert',  icon: Bell },
     ],
     staff: [
-      { id: 'verification',    label: 'Pass Verification',       icon: ShieldCheck },
-      { id: 'scan-qr',         label: 'Scan QR Code',            icon: QrCode },
-      { id: 'boarding-history',label: 'Boarding History Logs',   icon: History },
-      { id: 'staff-profile',   label: 'Staff Profile',           icon: User },
+      { id: 'verification',     label: 'Verify a pass',        icon: ShieldCheck },
+      { id: 'boarding-history', label: 'Verification history', icon: History },
     ],
     admin: [
-      { id: 'fleet',         label: 'Fleet Dashboard',    icon: MapPin },
-      { id: 'buses',         label: 'Buses Fleet',        icon: Bus },
-      { id: 'routes',        label: 'Routes & Stops',     icon: Navigation },
-      { id: 'students',      label: 'Students Directory', icon: User },
-      { id: 'drivers',       label: 'Drivers Staff',      icon: UserCheck },
-      { id: 'applications',  label: 'Pass Applications',  icon: FileText },
-      { id: 'passes',        label: 'Transport Passes',   icon: QrCode },
-      { id: 'boarding-logs', label: 'Boarding Audits',    icon: History },
-      { id: 'reports',       label: 'Reports & Analytics',icon: BarChart3 },
-      { id: 'broadcast',     label: 'System Alerts',      icon: Bell },
-      { id: 'audit-logs',    label: 'Audit Logs',         icon: Shield },
-      { id: 'settings',      label: 'College Settings',   icon: Settings },
+      { id: 'fleet',         label: 'Fleet overview',  icon: MapPin },
+      { id: 'buses',         label: 'Vehicles',        icon: Bus },
+      { id: 'routes',        label: 'Routes',          icon: Navigation },
+      { id: 'students',      label: 'Students',        icon: User },
+      { id: 'drivers',       label: 'Drivers',         icon: UserCheck },
+      { id: 'applications',  label: 'Applications',    icon: FileText },
+      { id: 'passes',        label: 'Passes',          icon: QrCode },
+      { id: 'boarding-logs', label: 'Boarding logs',   icon: History },
+      { id: 'reports',       label: 'Reports',         icon: BarChart3 },
+      { id: 'broadcast',     label: 'Announcements',   icon: Bell },
+      { id: 'audit-logs',    label: 'Audit log',       icon: Shield },
+      { id: 'settings',      label: 'Settings',        icon: Settings },
     ],
   };
 
@@ -164,15 +161,8 @@ export function Header({
             </div>
           </div>
 
-          {/* Right side of brand row: live badge + hamburger */}
+          {/* Mobile menu */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="badge badge-live" title="Real-time WebSocket connection active" style={{ fontSize: '0.7rem', padding: '4px 8px' }}>
-              <Radio size={10} />
-              <span style={{ display: 'none' }} className="badge-live-label">{activeBusesCount} Live</span>
-              <span className="badge-desktop-label">{activeBusesCount} Buses Active</span>
-            </span>
-
-            {/* Hamburger: visible only on mobile */}
             <button
               className="btn btn-secondary mobile-menu-btn no-print"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -210,7 +200,7 @@ export function Header({
               <UserCheck size={14} />
               Student
               {!currentUser && (
-                <span style={{ fontSize: '0.6rem', opacity: 0.65, marginLeft: '2px' }}>🔒</span>
+                <Lock size={12} aria-hidden="true" />
               )}
             </button>
 
@@ -224,7 +214,7 @@ export function Header({
               <ShieldCheck size={14} />
               Staff
               {!currentUser && (
-                <span style={{ fontSize: '0.6rem', opacity: 0.65, marginLeft: '2px' }}>🔒</span>
+                <Lock size={12} aria-hidden="true" />
               )}
             </button>
 
@@ -238,7 +228,7 @@ export function Header({
               <Bus size={14} />
               Driver
               {!currentUser && (
-                <span style={{ fontSize: '0.6rem', opacity: 0.65, marginLeft: '2px' }}>🔒</span>
+                <Lock size={12} aria-hidden="true" />
               )}
             </button>
 
@@ -252,7 +242,7 @@ export function Header({
               <Shield size={14} />
               Admin
               {!currentUser && (
-                <span style={{ fontSize: '0.6rem', opacity: 0.65, marginLeft: '2px' }}>🔒</span>
+                <Lock size={12} aria-hidden="true" />
               )}
             </button>
           </div>
@@ -264,6 +254,18 @@ export function Header({
               <Radio size={12} />
               {activeBusesCount} Buses Active
             </span>
+
+            <button
+              type="button"
+              className="btn btn-secondary theme-toggle"
+              onClick={onToggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              aria-pressed={theme === 'dark'}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            >
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+              <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+            </button>
 
             {/* ─── Notification Bell ─── */}
             <div style={{ position: 'relative' }} ref={notifRef}>
@@ -353,7 +355,7 @@ export function Header({
                             onClick={() => markOneRead(n.id)}
                             style={{
                               padding: '10px 12px',
-                              background: isRead ? 'rgba(7, 15, 30, 0.4)' : 'rgba(7, 15, 30, 0.8)',
+                              background: isRead ? 'var(--bg-muted)' : 'var(--bg-soft-accent)',
                               borderRadius: '8px',
                               borderLeft: `3px solid ${notifBorderColor(n.type)}`,
                               opacity: isRead ? 0.65 : 1,
@@ -363,7 +365,7 @@ export function Header({
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
-                              <div style={{ fontSize: '0.85rem', fontWeight: isRead ? 600 : 800, color: '#fff', flex: 1 }}>
+                              <div style={{ fontSize: '0.85rem', fontWeight: isRead ? 600 : 800, color: 'var(--text-primary)', flex: 1 }}>
                                 {n.title}
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
@@ -404,11 +406,12 @@ export function Header({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {/* User chip */}
                 <div
+                  className="header-user-chip"
                   style={{
                     padding: '5px 12px',
                     borderRadius: 'var(--radius-full)',
-                    background: 'rgba(6, 182, 212, 0.15)',
-                    border: '1px solid var(--border-cyan)',
+                    background: 'var(--bg-muted)',
+                    border: '1px solid var(--border-light)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
@@ -416,7 +419,7 @@ export function Header({
                   }}
                 >
                   <User size={14} color="var(--accent-cyan)" />
-                  <span style={{ fontWeight: 700, color: '#fff' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                     {currentUser.name || currentUser.username}
                   </span>
                   <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
@@ -427,29 +430,7 @@ export function Header({
                 {/* Logout button — clearly labelled with icon + text */}
                 <button
                   id="header-logout-btn"
-                  className="btn"
-                  style={{
-                    padding: '7px 14px',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: 'rgba(239, 68, 68, 0.15)',
-                    border: '1px solid rgba(239, 68, 68, 0.45)',
-                    color: '#fca5a5',
-                    borderRadius: 'var(--radius-full)',
-                    cursor: 'pointer',
-                    transition: 'background 0.2s, border-color 0.2s, color 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'rgba(239,68,68,0.28)';
-                    e.currentTarget.style.color = '#ffffff';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'rgba(239,68,68,0.15)';
-                    e.currentTarget.style.color = '#fca5a5';
-                  }}
+                  className="btn btn-danger header-logout-btn"
                   onClick={onLogout}
                   title="Sign out of GIST SmartBus"
                   aria-label="Logout"
@@ -474,11 +455,6 @@ export function Header({
 
       {/* Role-Specific Sub-Navigation Bar */}
       <nav className="role-nav-bar" aria-label={`${activeRole} Navigation`}>
-        <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent-cyan)', textTransform: 'uppercase', letterSpacing: '0.05em', marginRight: '8px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
-          <List size={14} />
-          <span style={{ display: 'none' }} className="role-nav-label">{activeRole.toUpperCase()} MENU:</span>
-        </div>
-
         {currentNavItems.map((item) => {
           const IconComp = item.icon;
           const isActive = activeSubTab === item.id;
@@ -487,6 +463,7 @@ export function Header({
               key={item.id}
               id={`subnav-${item.id}`}
               className={`role-nav-link ${isActive ? 'active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => handleSubTabClick(item.id)}
               title={item.label}
             >
@@ -501,18 +478,18 @@ export function Header({
       <style>{`
         @media (min-width: 769px) {
           .mobile-menu-btn { display: none !important; }
-          .nav-desktop-controls { display: flex !important; align-items: center; gap: 12px; flex-wrap: wrap; }
-          .nav-brand { width: auto; }
+          .nav-desktop-controls { display: flex !important; align-items: center; gap: 12px; flex-wrap: nowrap; }
+          .nav-brand { width: auto; flex: 0 0 auto; }
           .badge-desktop-only { display: inline-flex !important; }
-          .role-nav-label { display: inline !important; }
-          .badge-live-label { display: inline !important; }
-          .badge-desktop-label { display: inline !important; }
           .notifications-dropdown { position: absolute; top: 55px; right: 0; bottom: auto; }
+        }
+        @media (min-width: 769px) and (max-width: 1100px) {
+          .navbar { flex-wrap: wrap; row-gap: 8px; }
+          .nav-brand { width: 100%; flex: 1 0 100%; }
+          .nav-desktop-controls { width: 100%; flex: 1 0 100%; justify-content: space-between; }
         }
         @media (max-width: 768px) {
           .badge-desktop-only { display: none !important; }
-          .badge-desktop-label { display: none !important; }
-          .badge-live-label { display: inline !important; }
           .notifications-dropdown { position: fixed; top: auto; bottom: 0; right: 0; left: 0; width: 100% !important; border-radius: 16px 16px 0 0; max-height: 70vh; overflow-y: auto; }
         }
       `}</style>

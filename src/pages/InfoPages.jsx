@@ -33,7 +33,7 @@ export function InfoPages({ pageType, onClose, collegeInfo }) {
               <p>
                 GIST SmartBus was launched to digitize route management, minimize waiting times at bus stops, provide driver safety monitoring, and offer instant delay notifications.
               </p>
-              <div style={{ padding: '14px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
+              <div style={{ padding: '14px', background: 'var(--bg-muted)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
                 <strong>Campus Helpline:</strong> {collegeInfo.helpline}<br />
                 <strong>Email Support:</strong> {collegeInfo.email}<br />
                 <strong>Transport Head:</strong> {collegeInfo.transportHead}

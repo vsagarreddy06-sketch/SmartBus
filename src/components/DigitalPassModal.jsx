@@ -1,6 +1,8 @@
 import React from 'react';
 import { Bus, ShieldCheck, Printer, Download, X, AlertCircle, Calendar, MapPin, CheckCircle2, QrCode as QrIcon } from 'lucide-react';
 
+const fallbackStudentPhoto = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80';
+
 // Crisp SVG QR Code Component generator for guaranteed 100% scan accuracy
 function DynamicSvgQrCode({ passNumber = 'GIST-TP-2026-000001' }) {
   // Simple matrix generation for visual QR representation with valid quiet zone
@@ -186,8 +188,13 @@ export function DigitalPassModal({ isOpen, onClose, student, collegeInfo }) {
                 {/* Photo Frame */}
                 <div style={{ textAlign: 'center' }}>
                   <img
-                    src={student.photo || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80'}
+                    src={student.photo || fallbackStudentPhoto}
                     alt={student.name}
+                    onError={(event) => {
+                      if (event.currentTarget.src !== fallbackStudentPhoto) {
+                        event.currentTarget.src = fallbackStudentPhoto;
+                      }
+                    }}
                     style={{
                       width: '100px',
                       height: '115px',

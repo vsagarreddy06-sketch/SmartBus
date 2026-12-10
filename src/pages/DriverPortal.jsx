@@ -17,6 +17,19 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
   const [showQrModal, setShowQrModal] = useState(false);
   const [activePassengerCount, setActivePassengerCount] = useState(38);
 
+  useEffect(() => {
+    const sectionIds = {
+      dashboard: 'driver-overview',
+      'current-trip': 'driver-trip-controls',
+      'route-waypoints': 'driver-route-waypoints',
+      'driver-alerts': 'driver-alerts',
+    };
+    const targetId = sectionIds[activeSubTab];
+    if (targetId) {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activeSubTab]);
+
   // Handle Start / Pause / Resume / End Trip
   const handleStartTrip = () => {
     setTripActive(true);
@@ -193,14 +206,15 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
   };
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '16px' }}>
+    <div id="driver-overview" className="page-shell" style={{ maxWidth: '1240px' }}>
       {/* Mobile Telemetry Sticky Header */}
       <div
         style={{
           position: 'sticky',
           top: '60px',
           zIndex: 900,
-          background: 'linear-gradient(135deg, #0d1a2d, #132238)',
+          background: 'var(--bg-card)',
+          color: 'var(--text-primary)',
           padding: '12px 18px',
           borderRadius: 'var(--radius-md)',
           border: '1px solid var(--border-cyan)',
@@ -260,7 +274,7 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
       </div>
 
       {/* Smartphone Big Touch Action Controls Grid (Min 48px Touch Targets) */}
-      <div className="card" style={{ marginBottom: '24px', padding: '20px', border: '1px solid var(--border-cyan)' }}>
+      <div id="driver-trip-controls" className="card" style={{ marginBottom: '24px', padding: '20px', border: '1px solid var(--border-cyan)' }}>
         <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
           Smartphone Touch Trip Controls
         </div>
@@ -349,7 +363,7 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
                 Share Smartphone Hardware GPS Now
               </button>
 
-              <div style={{ padding: '12px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+              <div style={{ padding: '12px', background: 'var(--bg-muted)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <span style={{ fontSize: '0.88rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Gauge size={16} color="var(--accent-gold)" />
@@ -388,7 +402,7 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
           </div>
 
           {/* Quick Route Alerts Broadcast */}
-          <div className="card">
+          <div id="driver-alerts" className="card">
             <div className="card-header">
               <div className="card-title">
                 <AlertTriangle size={20} color="var(--accent-gold)" />
@@ -462,7 +476,7 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
           </div>
 
           {/* Route Stop Sequence */}
-          <div className="card">
+          <div id="driver-route-waypoints" className="card">
             <div className="card-header">
               <div className="card-title">
                 <CheckCircle2 size={20} color="var(--status-live)" />
@@ -479,7 +493,7 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
                     justify: 'space-between',
                     alignItems: 'center',
                     padding: '10px 14px',
-                    background: 'rgba(7, 15, 30, 0.5)',
+                    background: 'var(--bg-muted)',
                     borderRadius: '8px',
                     border: '1px solid var(--border-light)',
                   }}
@@ -488,7 +502,7 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
                     <span style={{ fontSize: '0.78rem', color: 'var(--accent-gold)', fontWeight: 800 }}>
                       Stop #{stop.sequence}
                     </span>
-                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff' }}>{stop.name}</div>
+                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>{stop.name}</div>
                   </div>
                   <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent-cyan)' }}>
                     {stop.time}

@@ -1,10 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, QrCode, Search, CheckCircle2, XCircle, AlertTriangle, User, Bus, MapPin, Clock, History, RefreshCw, Camera } from 'lucide-react';
+
+const fallbackStudentPhoto = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80';
 
 export function StaffPortal({ currentUser, students, verifications, onVerifyPass, activeSubTab }) {
   const [searchInput, setSearchInput] = useState('');
   const [lastResult, setLastResult] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);
+
+  useEffect(() => {
+    const sectionIds = {
+      verification: 'staff-verification',
+      'boarding-history': 'staff-history',
+    };
+    const section = document.getElementById(sectionIds[activeSubTab]);
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [activeSubTab]);
 
   const handleVerifySubmit = async (e) => {
     e.preventDefault();
@@ -119,7 +130,7 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
   };
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '24px 16px' }}>
+    <div className="page-shell" style={{ maxWidth: '1240px' }}>
       {/* Staff Identity Bar */}
       <div
         style={{
@@ -168,7 +179,7 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
       {/* Main Grid: QR Scanner Input + Verification Result */}
       <div className="grid-2" style={{ gap: '24px', marginBottom: '32px' }}>
         {/* Left Column: Pass Search & Quick Scanners */}
-        <div className="card">
+        <div id="staff-verification" className="card">
           <div className="card-header">
             <div className="card-title">
               <QrCode size={20} color="var(--accent-cyan)" />
@@ -258,8 +269,8 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
                 border: `3px solid ${lastResult.verified ? '#10b981' : '#ef4444'}`,
                 padding: '24px',
                 background: lastResult.verified
-                  ? 'linear-gradient(135deg, rgba(16,185,129,0.12), rgba(13,26,45,0.96))'
-                  : 'linear-gradient(135deg, rgba(239,68,68,0.12), rgba(13,26,45,0.96))',
+                  ? 'linear-gradient(135deg, rgba(24,128,75,0.08), var(--bg-card))'
+                  : 'linear-gradient(135deg, rgba(180,35,24,0.08), var(--bg-card))',
                 boxShadow: lastResult.verified ? '0 0 25px rgba(16,185,129,0.25)' : '0 0 25px rgba(239,68,68,0.25)',
               }}
             >
@@ -286,7 +297,7 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
                 <div style={{ fontSize: 'clamp(1.1rem, 4vw, 1.6rem)', fontWeight: 800, color: lastResult.verified ? '#34d399' : '#f87171', letterSpacing: '-0.01em', wordBreak: 'break-word' }}>
                     {lastResult.bannerText}
                   </div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
                     Reason: {lastResult.bannerReason}
                   </div>
                 </div>
@@ -296,25 +307,30 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
               {lastResult.student ? (
                 <div style={{ display: 'grid', gridTemplateColumns: '95px 1fr', gap: '16px', fontSize: '0.9rem' }}>
                   <img
-                    src={lastResult.student.photo || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150'}
+                    src={lastResult.student.photo || fallbackStudentPhoto}
                     alt={lastResult.student.name}
+                    onError={(event) => {
+                      if (event.currentTarget.src !== fallbackStudentPhoto) {
+                        event.currentTarget.src = fallbackStudentPhoto;
+                      }
+                    }}
                     style={{ width: '95px', height: '110px', borderRadius: '10px', objectFit: 'cover', border: '2px solid var(--accent-cyan)' }}
                   />
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff' }}>{lastResult.student.name}</div>
+                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>{lastResult.student.name}</div>
                     <div style={{ color: 'var(--accent-gold)', fontWeight: 800 }}>Roll No: {lastResult.student.rollNumber}</div>
                     <div style={{ color: 'var(--text-secondary)' }}>
                       Dept: {lastResult.student.department} ({lastResult.student.year})
                     </div>
                     <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed var(--border-light)', display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
-                      <div>Bus: <strong style={{ color: '#fff' }}>{lastResult.student.assignedBusName}</strong></div>
+                      <div>Bus: <strong style={{ color: 'var(--text-primary)' }}>{lastResult.student.assignedBusName}</strong></div>
                       <div>Stop: <strong style={{ color: 'var(--accent-cyan)' }}>{lastResult.student.pickupStop}</strong></div>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div style={{ padding: '12px', background: 'rgba(7, 15, 30, 0.6)', borderRadius: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                <div style={{ padding: '12px', background: 'var(--bg-muted)', borderRadius: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                   No student account associated with pass serial <strong>"{searchInput}"</strong>.
                 </div>
               )}
@@ -324,7 +340,7 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
       </div>
 
       {/* Boarding Verification History Log Table */}
-      <div className="card">
+      <div id="staff-history" className="card">
         <div className="card-header">
           <div className="card-title">
             <History size={20} color="var(--accent-cyan)" />

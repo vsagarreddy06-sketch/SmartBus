@@ -3,8 +3,8 @@ import { MapPin, Phone, Mail, Globe, ShieldCheck, Bus } from 'lucide-react';
 
 export function Footer({ collegeInfo, onOpenPolicy }) {
   return (
-    <footer style={{
-      background: 'rgba(7, 15, 30, 0.95)',
+    <footer className="app-footer" style={{
+      background: 'var(--bg-surface)',
       borderTop: '1px solid var(--border-light)',
       padding: '40px 24px 20px 24px',
       color: 'var(--text-secondary)',
@@ -20,7 +20,7 @@ export function Footer({ collegeInfo, onOpenPolicy }) {
       }}>
         {/* Col 1: About Institution */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#fff', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-primary)', marginBottom: '12px' }}>
             <div style={{
               width: '32px',
               height: '32px',
@@ -44,10 +44,10 @@ export function Footer({ collegeInfo, onOpenPolicy }) {
 
         {/* Col 2: Transport Contacts */}
         <div>
-          <h4 style={{ color: '#fff', marginBottom: '14px', fontSize: '0.95rem' }}>Transport Helpdesk</h4>
+          <h4 style={{ color: 'var(--text-primary)', marginBottom: '14px', fontSize: '0.95rem' }}>Transport Helpdesk</h4>
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <li style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-              <MapPin size={16} style={{ color: 'var(--accent-cyan)', shrink: 0, marginTop: '3px' }} />
+              <MapPin size={16} style={{ color: 'var(--accent-cyan)', flexShrink: 0, marginTop: '3px' }} />
               <span>{collegeInfo.location}</span>
             </li>
             <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -69,7 +69,7 @@ export function Footer({ collegeInfo, onOpenPolicy }) {
 
         {/* Col 3: Quick Policy & Info Links */}
         <div>
-          <h4 style={{ color: '#fff', marginBottom: '14px', fontSize: '0.95rem' }}>System Quick Links</h4>
+          <h4 style={{ color: 'var(--text-primary)', marginBottom: '14px', fontSize: '0.95rem' }}>System Quick Links</h4>
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <li>
               <button onClick={() => onOpenPolicy('about')} style={{ background: 'none', border: 'none', color: 'var(--accent-cyan)', cursor: 'pointer', padding: 0 }}>
@@ -101,7 +101,7 @@ export function Footer({ collegeInfo, onOpenPolicy }) {
         borderTop: '1px solid var(--border-light)',
         paddingTop: '16px',
         display: 'flex',
-        justify: 'space-between',
+        justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '10px',
