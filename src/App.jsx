@@ -24,6 +24,9 @@ export function App() {
   const [activeRole, setActiveRole] = useState('public'); // 'public', 'student', 'driver', 'staff', 'admin'
   const [activeSubTab, setActiveSubTab] = useState('home');
   const [currentUser, setCurrentUser] = useState(null);
+  const [authToken, setAuthToken] = useState(null);
+  const [isLoadingRegistrationRequests, setIsLoadingRegistrationRequests] = useState(false);
+  const [registrationRequestLoadError, setRegistrationRequestLoadError] = useState('');
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState('signin');
   const [theme, setTheme] = useState(() => (
@@ -35,6 +38,7 @@ export function App() {
   const [drivers, setDrivers] = useState(initialDrivers);
   const [students, setStudents] = useState(initialStudents);
   const [staffMembers, setStaffMembers] = useState(initialStaff);
+  const [registrationRequests, setRegistrationRequests] = useState([]);
   const [verifications, setVerifications] = useState(initialVerifications);
   const [notifications, setNotifications] = useState(initialNotifications);
   const [collegeInfo, setCollegeInfo] = useState(defaultCollegeInfo);
@@ -189,8 +193,9 @@ export function App() {
   }, []);
 
   // Login Success Handler with Role Redirect
-  const handleLoginSuccess = (user, token) => {
+  const handleLoginSuccess = async (user, token) => {
     setCurrentUser(user);
+    setAuthToken(token);
     const role = user.role ? user.role.toLowerCase() : 'student';
 
     let defaultTab = 'dashboard';
@@ -207,11 +212,36 @@ export function App() {
     }
 
     updateNavigation(role, defaultTab);
+    setRegistrationRequestLoadError('');
+    if (role === 'admin') {
+      setIsLoadingRegistrationRequests(true);
+      try {
+        const response = await fetch('/api/admin/registration-requests', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data)) {
+          throw new Error(data.error || `Unable to load registration requests (HTTP ${response.status}).`);
+        }
+        setRegistrationRequests(data);
+      } catch (error) {
+        setRegistrationRequestLoadError(error instanceof Error ? error.message : 'Unable to load registration requests.');
+      } finally {
+        setIsLoadingRegistrationRequests(false);
+      }
+    } else {
+      setRegistrationRequests([]);
+      setIsLoadingRegistrationRequests(false);
+    }
   };
 
   const handleLogout = () => {
     // Clear all authenticated state
     setCurrentUser(null);
+    setAuthToken(null);
+    setRegistrationRequests([]);
+    setRegistrationRequestLoadError('');
+    setIsLoadingRegistrationRequests(false);
     setActiveStudentId(null);
     setActiveDriverId(null);
     // Navigate back to the public guest dashboard
@@ -367,6 +397,37 @@ export function App() {
     } catch (err) {}
   };
 
+  const handleApproveRegistration = async (requestId) => {
+    const response = await fetch(`/api/admin/registration-requests/${requestId}/approve`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || `The server could not approve this registration (HTTP ${response.status}).`);
+    }
+
+    setRegistrationRequests((prev) => prev.filter((request) => request.id !== requestId));
+    if (data.user.role === 'STAFF') {
+      setStaffMembers((prev) => [...prev, data.user]);
+    } else if (data.user.role === 'DRIVER') {
+      setDrivers((prev) => [...prev, data.user]);
+    }
+  };
+
+  const handleRejectRegistration = async (requestId) => {
+    const response = await fetch(`/api/admin/registration-requests/${requestId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || `The server could not reject this registration (HTTP ${response.status}).`);
+    }
+
+    setRegistrationRequests((prev) => prev.filter((request) => request.id !== requestId));
+  };
+
   const handlePostNotification = async (notifData) => {
     const newNotif = {
       id: `NOTIF-${Date.now()}`,
@@ -470,6 +531,9 @@ export function App() {
             routes={routes}
             drivers={drivers}
             students={students}
+            registrationRequests={registrationRequests}
+            isLoadingRegistrationRequests={isLoadingRegistrationRequests}
+            registrationRequestLoadError={registrationRequestLoadError}
             notifications={notifications}
             collegeInfo={collegeInfo}
             onAddBus={handleAddBus}
@@ -479,6 +543,8 @@ export function App() {
             onAddDriver={handleAddDriver}
             onDeleteDriver={handleDeleteDriver}
             onAddStudent={handleAddStudent}
+            onApproveRegistration={handleApproveRegistration}
+            onRejectRegistration={handleRejectRegistration}
             onPostNotification={handlePostNotification}
             onUpdateCollegeSettings={setCollegeInfo}
             activeSubTab={activeSubTab}

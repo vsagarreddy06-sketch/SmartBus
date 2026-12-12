@@ -50,6 +50,8 @@ let drivers = initialDrivers.map(d => initUserWithSecurePassword(d));
 let students = initialStudents.map(s => initUserWithSecurePassword(s));
 let staffMembers = initialStaff.map(st => initUserWithSecurePassword(st));
 let admins = initialAdmins.map(a => initUserWithSecurePassword(a));
+let registrationRequests = [];
+const authSessions = new Map();
 let verifications = [...initialVerifications];
 let notifications = [...initialNotifications];
 let collegeSettings = { ...collegeInfo };
@@ -113,6 +115,20 @@ function sanitizeStudent(s) {
   return safe;
 }
 
+function sanitizeRegistrationRequest(request) {
+  const { passwordHash, salt, ...safe } = request;
+  return safe;
+}
+
+function requireAdmin(req, res, next) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  const session = token && authSessions.get(token);
+  if (!session || session.role !== 'ADMIN') {
+    return res.status(403).json({ success: false, error: 'Administrator sign-in is required to review registration requests.' });
+  }
+  next();
+}
+
 app.get('/api/bootstrap', (req, res) => {
   res.json({
     buses,
@@ -152,7 +168,11 @@ app.post('/api/auth/login', (req, res) => {
     (u.username && u.username.toLowerCase() === query) ||
     (u.email && u.email.toLowerCase() === query) ||
     (u.rollNumber && u.rollNumber.toLowerCase() === query) ||
-    (u.phone && u.phone.toLowerCase() === query)
+    (u.phone && u.phone.toLowerCase() === query) ||
+    (u.id && u.id.toLowerCase() === query) ||
+    (u.staffId && u.staffId.toLowerCase() === query) ||
+    (u.licenseNo && u.licenseNo.toLowerCase() === query) ||
+    (u.adminId && u.adminId.toLowerCase() === query)
   );
 
   if (!user) {
@@ -165,7 +185,8 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const userRole = user.role || role || 'STUDENT';
-  const token = `GIST_JWT_${userRole}_${Date.now()}`;
+  const token = crypto.randomBytes(32).toString('hex');
+  authSessions.set(token, { userId: user.id, role: userRole });
   
   const { passwordHash, salt, ...safeUser } = user;
   res.json({ success: true, token, user: { ...safeUser, role: userRole } });
@@ -239,8 +260,149 @@ app.post('/api/auth/register-student', (req, res) => {
   const { passwordHash, salt, ...safeBroadcast } = newStudent;
   broadcast('STUDENT_REGISTERED', safeBroadcast);
 
-  const token = `GIST_JWT_STUDENT_${Date.now()}`;
+  const token = crypto.randomBytes(32).toString('hex');
+  authSessions.set(token, { userId: newStudent.id, role: 'STUDENT' });
   res.status(201).json({ success: true, token, user: safeBroadcast, message: 'Student account created successfully!' });
+});
+
+app.post('/api/auth/register-request', (req, res) => {
+  const { role, name, email, phone, password, confirmPassword } = req.body;
+  const roleFields = {
+    STAFF: ['staffId', 'designation', 'department'],
+    DRIVER: ['licenseNo', 'experienceYears'],
+    ADMIN: ['adminId'],
+  };
+  const requiredRoleFields = roleFields[role];
+
+  if (!requiredRoleFields) {
+    return res.status(400).json({ success: false, error: 'Select Staff, Driver, or Administrator for this registration request.' });
+  }
+
+  if (!name || !email || !phone || !password || !requiredRoleFields.every((field) => String(req.body[field] ?? '').trim())) {
+    return res.status(400).json({ success: false, error: 'All fields for this registration type are required.' });
+  }
+
+  if (password !== confirmPassword) {
+    return res.status(400).json({ success: false, error: 'Password and Confirm Password do not match.' });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({ success: false, error: 'Password must be at least 6 characters long.' });
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const existingUsers = [...students, ...drivers, ...staffMembers, ...admins];
+  const emailInUse = existingUsers.some((user) => user.email?.toLowerCase() === cleanEmail)
+    || registrationRequests.some((request) => request.email === cleanEmail);
+  if (emailInUse) {
+    return res.status(400).json({ success: false, error: `Email '${cleanEmail}' is already registered or awaiting review.` });
+  }
+
+  const identifierField = roleFields[role][0];
+  const identifier = String(req.body[identifierField]).trim().toUpperCase();
+  const identifierInUse = existingUsers.some((user) =>
+    [user.staffId, user.licenseNo, user.adminId, user.id].some((value) => value?.toUpperCase() === identifier)
+  ) || registrationRequests.some((request) =>
+    [request.staffId, request.licenseNo, request.adminId].some((value) => value?.toUpperCase() === identifier)
+  );
+  if (identifierInUse) {
+    return res.status(400).json({ success: false, error: `${identifierField} '${identifier}' is already registered or awaiting review.` });
+  }
+
+  const secureAuth = createSecureUserPassword(password);
+  const request = {
+    id: `REG-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    role,
+    name: name.trim(),
+    email: cleanEmail,
+    phone: phone.trim(),
+    username: cleanEmail.split('@')[0],
+    submittedAt: new Date().toISOString(),
+    ...Object.fromEntries(requiredRoleFields.map((field) => [field, req.body[field]])),
+    ...secureAuth,
+  };
+  registrationRequests.unshift(request);
+  res.status(201).json({ success: true, request: sanitizeRegistrationRequest(request) });
+});
+
+app.get('/api/admin/registration-requests', requireAdmin, (req, res) => {
+  res.json(registrationRequests.map(sanitizeRegistrationRequest));
+});
+
+app.put('/api/admin/registration-requests/:id/approve', requireAdmin, (req, res) => {
+  const requestIndex = registrationRequests.findIndex((request) => request.id === req.params.id);
+  if (requestIndex === -1) {
+    return res.status(404).json({ success: false, error: 'Registration request not found.' });
+  }
+
+  const request = registrationRequests[requestIndex];
+  const existingUsers = [...students, ...drivers, ...staffMembers, ...admins];
+  if (existingUsers.some((user) => user.email?.toLowerCase() === request.email)) {
+    return res.status(409).json({ success: false, error: 'This email is already assigned to an account.' });
+  }
+
+  let user;
+  if (request.role === 'STAFF') {
+    user = {
+      id: request.staffId,
+      staffId: request.staffId,
+      name: request.name,
+      email: request.email,
+      phone: request.phone,
+      designation: request.designation,
+      department: request.department,
+      username: request.username,
+      role: 'STAFF',
+      salt: request.salt,
+      passwordHash: request.passwordHash,
+    };
+    staffMembers.push(user);
+  } else if (request.role === 'DRIVER') {
+    user = {
+      id: `D-${Date.now().toString().slice(-6)}`,
+      name: request.name,
+      email: request.email,
+      phone: request.phone,
+      licenseNo: request.licenseNo,
+      experienceYears: Number(request.experienceYears),
+      status: 'OFF_DUTY',
+      rating: 5,
+      assignedBusId: null,
+      assignedBusName: 'Unassigned',
+      username: request.username,
+      role: 'DRIVER',
+      salt: request.salt,
+      passwordHash: request.passwordHash,
+    };
+    drivers.push(user);
+  } else {
+    user = {
+      id: request.adminId,
+      adminId: request.adminId,
+      name: request.name,
+      email: request.email,
+      phone: request.phone,
+      username: request.username,
+      role: 'ADMIN',
+      salt: request.salt,
+      passwordHash: request.passwordHash,
+    };
+    admins.push(user);
+  }
+
+  registrationRequests.splice(requestIndex, 1);
+  const { passwordHash, salt, ...safeUser } = user;
+  res.json({ success: true, user: safeUser });
+});
+
+app.delete('/api/admin/registration-requests/:id', requireAdmin, (req, res) => {
+  const requestIndex = registrationRequests.findIndex((request) => request.id === req.params.id);
+  if (requestIndex === -1) {
+    return res.status(404).json({ success: false, error: 'Registration request not found.' });
+  }
+
+  registrationRequests.splice(requestIndex, 1);
+  res.json({ success: true });
 });
 
 app.post('/api/auth/forgot-password', (req, res) => {

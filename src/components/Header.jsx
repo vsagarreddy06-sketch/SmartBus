@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Bus, Shield, UserCheck, Navigation, Bell, MapPin, X, Radio,
   LogIn, LogOut, User, ShieldCheck, QrCode, FileText, History,
-  BarChart3, Settings, Menu, Lock, Check, CheckCheck, Moon, Sun,
+  BarChart3, Settings, Menu, Lock, Check, CheckCheck, Moon, Sun, ClipboardList,
 } from 'lucide-react';
 
 export function Header({
@@ -85,6 +85,7 @@ export function Header({
       { id: 'routes',        label: 'Routes',          icon: Navigation },
       { id: 'students',      label: 'Students',        icon: User },
       { id: 'drivers',       label: 'Drivers',         icon: UserCheck },
+      { id: 'registrations', label: 'Registrations',   icon: ClipboardList },
       { id: 'applications',  label: 'Applications',    icon: FileText },
       { id: 'passes',        label: 'Passes',          icon: QrCode },
       { id: 'boarding-logs', label: 'Boarding logs',   icon: History },

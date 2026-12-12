@@ -56,6 +56,19 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
     password: '',
     confirmPassword: ''
   });
+  const [roleSignupForm, setRoleSignupForm] = useState({
+    name: '',
+    staffId: '',
+    designation: '',
+    department: '',
+    licenseNo: '',
+    experienceYears: '',
+    adminId: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+  });
 
   const handleDepartmentChange = (dept) => {
     const availableSections = DEPARTMENT_SECTIONS[dept] || ['Section A'];
@@ -125,7 +138,12 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
         selectedRole === (u.role || '').toUpperCase() && (
           (u.username && u.username.toLowerCase() === query) ||
           (u.email && u.email.toLowerCase() === query) ||
-          (u.rollNumber && u.rollNumber.toLowerCase() === query)
+          (u.rollNumber && u.rollNumber.toLowerCase() === query) ||
+          (u.phone && u.phone.toLowerCase() === query) ||
+          (u.id && u.id.toLowerCase() === query) ||
+          (u.staffId && u.staffId.toLowerCase() === query) ||
+          (u.licenseNo && u.licenseNo.toLowerCase() === query) ||
+          (u.adminId && u.adminId.toLowerCase() === query)
         )
       );
       if (matched) {
@@ -138,17 +156,18 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
     }
   };
 
-  // Student Sign Up Handler
+  // Sign Up Handler
   const handleSignupSubmit = async (e) => {
     e.preventDefault();
     resetFeedback();
 
-    if (signupForm.password !== signupForm.confirmPassword) {
+    const form = selectedRole === 'STUDENT' ? signupForm : roleSignupForm;
+    if (form.password !== form.confirmPassword) {
       setErrorMessage('Passwords do not match. Please ensure both password fields match exactly.');
       return;
     }
 
-    if (signupForm.password.length < 6) {
+    if (form.password.length < 6) {
       setErrorMessage('Password must be at least 6 characters long.');
       return;
     }
@@ -156,22 +175,40 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/auth/register-student', {
+      const isStudent = selectedRole === 'STUDENT';
+      const res = await fetch(isStudent ? '/api/auth/register-student' : '/api/auth/register-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(signupForm),
+        body: JSON.stringify(isStudent ? signupForm : { ...roleSignupForm, role: selectedRole }),
       });
       const data = await res.json();
       setIsLoading(false);
 
-      if (data.success) {
-        setSuccessMessage('Student account created successfully! Logging you in...');
-        setTimeout(() => {
-          onLoginSuccess(data.user, data.token);
-          onClose();
-        }, 1200);
+      if (res.ok && data.success) {
+        if (isStudent) {
+          setSuccessMessage('Student account created successfully! Logging you in...');
+          setTimeout(() => {
+            onLoginSuccess(data.user, data.token);
+            onClose();
+          }, 1200);
+        } else {
+          setSuccessMessage('Registration request submitted. An administrator will review it before your account is activated.');
+          setRoleSignupForm({
+            name: '',
+            staffId: '',
+            designation: '',
+            department: '',
+            licenseNo: '',
+            experienceYears: '',
+            adminId: '',
+            email: '',
+            phone: '',
+            password: '',
+            confirmPassword: '',
+          });
+        }
       } else {
-        setErrorMessage(data.error || 'Failed to create student account.');
+        setErrorMessage(data.error || `Failed to submit ${selectedRole.toLowerCase()} registration.`);
       }
     } catch (err) {
       setIsLoading(false);
@@ -287,11 +324,15 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
             </div>
             <div>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 700 }}>
-                {authMode === 'signup' ? 'Student Sign Up' : authMode === 'forgot' ? 'Reset Password' : 'GIST SmartBus Sign In'}
+                {authMode === 'signup'
+                  ? `${selectedRole === 'ADMIN' ? 'Administrator' : selectedRole.charAt(0) + selectedRole.slice(1).toLowerCase()} Registration`
+                  : authMode === 'forgot' ? 'Reset Password' : 'GIST SmartBus Sign In'}
               </h3>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                 {authMode === 'signup'
-                  ? 'Create student transport portal account'
+                  ? selectedRole === 'STUDENT'
+                    ? 'Create student transport portal account'
+                    : 'Submit your role-specific details for administrator review'
                   : authMode === 'forgot'
                   ? 'Recover your portal access'
                   : 'Secure Institutional Transport Portal'}
@@ -397,8 +438,8 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
                     : selectedRole === 'STAFF'
                     ? 'Faculty Staff ID / Email'
                     : selectedRole === 'DRIVER'
-                    ? 'Phone Number / Driver Username'
-                    : 'Administrator Username'}
+                    ? 'License Number / Phone / Driver Username'
+                    : 'Administrator ID / Email'}
                 </label>
                 <input
                   type="text"
@@ -409,8 +450,8 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
                       : selectedRole === 'STAFF'
                       ? 'e.g. STF-01 or ramanaiah.naidu@gist.edu.in'
                       : selectedRole === 'DRIVER'
-                      ? 'e.g. driver.rajesh or +91 98480 12345'
-                      : 'admin.gist'
+                      ? 'e.g. license number, driver username, or phone'
+                      : 'Administrator ID or email'
                   }
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -476,7 +517,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
 
             {/* Toggle Student Sign Up link */}
             <div style={{ marginTop: '16px', textAlign: 'center', fontSize: '0.85rem' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Don't have a student transport account? </span>
+              <span style={{ color: 'var(--text-secondary)' }}>Don't have an account? </span>
               <button
                 type="button"
                 onClick={() => handleSwitchMode('signup')}
@@ -549,9 +590,40 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
           </>
         )}
 
-        {/* ----------------- STUDENT SIGN UP VIEW ----------------- */}
+        {/* ----------------- ROLE-SPECIFIC SIGN UP VIEW ----------------- */}
         {authMode === 'signup' && (
           <div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: '4px',
+                background: 'rgba(7, 15, 30, 0.7)',
+                padding: '4px',
+                borderRadius: '10px',
+                marginBottom: '16px',
+              }}
+              aria-label="Choose account type"
+            >
+              {[
+                ['STUDENT', '🎓 Student'],
+                ['STAFF', '🔍 Staff'],
+                ['DRIVER', '🚌 Driver'],
+                ['ADMIN', '🛡️ Administrator'],
+              ].map(([role, label]) => (
+                <button
+                  key={role}
+                  type="button"
+                  className={`role-btn ${selectedRole === role ? 'active' : ''}`}
+                  onClick={() => { setSelectedRole(role); resetFeedback(); }}
+                  style={{ justifyContent: 'center', padding: '8px 4px', fontSize: '0.78rem' }}
+                  aria-pressed={selectedRole === role}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div
               style={{
                 padding: '10px 12px',
@@ -566,9 +638,13 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
                 gap: '8px',
               }}
             >
-              <Shield size={16} /> Notice: Staff, Driver & Admin accounts are provisioned exclusively by Administrator.
+              <Shield size={16} />
+              {selectedRole === 'STUDENT'
+                ? 'Student accounts are created immediately after registration.'
+                : `${selectedRole.charAt(0) + selectedRole.slice(1).toLowerCase()} accounts require administrator review before activation.`}
             </div>
 
+            {selectedRole === 'STUDENT' ? (
             <form onSubmit={handleSignupSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
                 <div className="input-group">
@@ -732,9 +808,167 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
                 {isLoading ? 'Creating Account...' : 'Register Student Account'}
               </button>
             </form>
+            ) : (
+              <form onSubmit={handleSignupSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div className="input-group">
+                  <label className="input-label">Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={roleSignupForm.name}
+                    onChange={(e) => setRoleSignupForm({ ...roleSignupForm, name: e.target.value })}
+                    className="form-input"
+                    placeholder="Enter your full name"
+                  />
+                </div>
+
+                {selectedRole === 'STAFF' && (
+                  <>
+                    <div className="input-group">
+                      <label className="input-label">Staff ID *</label>
+                      <input
+                        type="text"
+                        required
+                        value={roleSignupForm.staffId}
+                        onChange={(e) => setRoleSignupForm({ ...roleSignupForm, staffId: e.target.value })}
+                        className="form-input"
+                        placeholder="e.g. STF-102"
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                      <div className="input-group">
+                        <label className="input-label">Designation *</label>
+                        <input
+                          type="text"
+                          required
+                          value={roleSignupForm.designation}
+                          onChange={(e) => setRoleSignupForm({ ...roleSignupForm, designation: e.target.value })}
+                          className="form-input"
+                          placeholder="e.g. Faculty Verifier"
+                        />
+                      </div>
+                      <div className="input-group">
+                        <label className="input-label">Department *</label>
+                        <input
+                          type="text"
+                          required
+                          value={roleSignupForm.department}
+                          onChange={(e) => setRoleSignupForm({ ...roleSignupForm, department: e.target.value })}
+                          className="form-input"
+                          placeholder="e.g. Transport"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {selectedRole === 'DRIVER' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                    <div className="input-group">
+                      <label className="input-label">Driving License Number *</label>
+                      <input
+                        type="text"
+                        required
+                        value={roleSignupForm.licenseNo}
+                        onChange={(e) => setRoleSignupForm({ ...roleSignupForm, licenseNo: e.target.value })}
+                        className="form-input"
+                        placeholder="Enter license number"
+                      />
+                    </div>
+                    <div className="input-group">
+                      <label className="input-label">Driving Experience (years) *</label>
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        value={roleSignupForm.experienceYears}
+                        onChange={(e) => setRoleSignupForm({ ...roleSignupForm, experienceYears: e.target.value })}
+                        className="form-input"
+                        placeholder="e.g. 5"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {selectedRole === 'ADMIN' && (
+                  <div className="input-group">
+                    <label className="input-label">Administrator ID *</label>
+                    <input
+                      type="text"
+                      required
+                      value={roleSignupForm.adminId}
+                      onChange={(e) => setRoleSignupForm({ ...roleSignupForm, adminId: e.target.value })}
+                      className="form-input"
+                      placeholder="Enter institution-issued administrator ID"
+                    />
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                  <div className="input-group">
+                    <label className="input-label">College Email *</label>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={roleSignupForm.email}
+                      onChange={(e) => setRoleSignupForm({ ...roleSignupForm, email: e.target.value })}
+                      className="form-input"
+                      placeholder="name@gist.edu.in"
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Phone Number *</label>
+                    <input
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      value={roleSignupForm.phone}
+                      onChange={(e) => setRoleSignupForm({ ...roleSignupForm, phone: e.target.value })}
+                      className="form-input"
+                      placeholder="+91 98765 43210"
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                  <div className="input-group">
+                    <label className="input-label">Password *</label>
+                    <input
+                      type={showSignupPassword ? 'text' : 'password'}
+                      required
+                      minLength="6"
+                      autoComplete="new-password"
+                      value={roleSignupForm.password}
+                      onChange={(e) => setRoleSignupForm({ ...roleSignupForm, password: e.target.value })}
+                      className="form-input"
+                      placeholder="At least 6 characters"
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Confirm Password *</label>
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      required
+                      minLength="6"
+                      autoComplete="new-password"
+                      value={roleSignupForm.confirmPassword}
+                      onChange={(e) => setRoleSignupForm({ ...roleSignupForm, confirmPassword: e.target.value })}
+                      className="form-input"
+                      placeholder="Re-enter password"
+                    />
+                  </div>
+                </div>
+
+                <button type="submit" className="btn btn-primary" style={{ padding: '12px', marginTop: '8px' }} disabled={isLoading}>
+                  {isLoading ? 'Submitting Request...' : `Submit ${selectedRole.charAt(0) + selectedRole.slice(1).toLowerCase()} Registration`}
+                </button>
+              </form>
+            )}
 
             <div style={{ marginTop: '16px', textAlign: 'center', fontSize: '0.85rem' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Already have a student account? </span>
+              <span style={{ color: 'var(--text-secondary)' }}>Already registered? </span>
               <button
                 type="button"
                 onClick={() => handleSwitchMode('signin')}

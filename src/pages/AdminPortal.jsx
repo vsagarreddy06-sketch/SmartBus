@@ -7,6 +7,9 @@ export function AdminPortal({
   routes,
   drivers,
   students,
+  registrationRequests = [],
+  isLoadingRegistrationRequests = false,
+  registrationRequestLoadError = '',
   notifications,
   collegeInfo,
   onAddBus,
@@ -19,6 +22,8 @@ export function AdminPortal({
   onUpdateDriver,
   onDeleteDriver,
   onAddStudent,
+  onApproveRegistration,
+  onRejectRegistration,
   onUpdateStudent,
   onDeleteStudent,
   onPostNotification,
@@ -28,6 +33,8 @@ export function AdminPortal({
   const [activeTab, setActiveTab] = useState(activeSubTab || 'fleet');
   const [verifications, setVerifications] = useState([]);
   const [verificationError, setVerificationError] = useState('');
+  const [registrationActionError, setRegistrationActionError] = useState('');
+  const [registrationActionId, setRegistrationActionId] = useState('');
 
   const loadVerifications = useCallback(async () => {
     setVerificationError('');
@@ -173,6 +180,22 @@ export function AdminPortal({
       : 'Reactivate this student\'s transport pass?';
     if (!confirm(confirmMsg)) return;
     alert(`Pass ${newStatus === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} successfully! Student will be notified.`);
+  };
+
+  const handleRegistrationAction = async (request, action) => {
+    setRegistrationActionError('');
+    setRegistrationActionId(request.id);
+    try {
+      if (action === 'approve') {
+        await onApproveRegistration(request.id);
+      } else {
+        await onRejectRegistration(request.id);
+      }
+    } catch (error) {
+      setRegistrationActionError(error instanceof Error ? error.message : 'Unable to update this registration request.');
+    } finally {
+      setRegistrationActionId('');
+    }
   };
 
   return (
@@ -412,6 +435,82 @@ export function AdminPortal({
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'registrations' && (
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <ClipboardList size={20} color="var(--accent-cyan)" />
+              Pending Account Registrations ({registrationRequests.length})
+            </div>
+          </div>
+          {registrationRequestLoadError && (
+            <div role="alert" style={{ color: 'var(--accent-red)', marginBottom: '14px' }}>
+              {registrationRequestLoadError}
+            </div>
+          )}
+          {registrationActionError && (
+            <div role="alert" style={{ color: 'var(--accent-red)', marginBottom: '14px' }}>
+              {registrationActionError}
+            </div>
+          )}
+          {isLoadingRegistrationRequests ? (
+            <p style={{ color: 'var(--text-secondary)', padding: '12px 0' }}>Loading registration requests...</p>
+          ) : registrationRequests.length === 0 ? (
+            <p style={{ color: 'var(--text-secondary)', padding: '12px 0' }}>There are no registration requests awaiting review.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {registrationRequests.map((request) => (
+                <div
+                  key={request.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                    padding: '16px',
+                    border: '1px solid var(--border-cyan)',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
+                  <div>
+                    <strong>{request.name}</strong>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: '4px' }}>
+                      {request.role} • {request.email} • {request.phone}
+                    </div>
+                    <div style={{ color: 'var(--text-dim)', fontSize: '0.82rem', marginTop: '4px' }}>
+                      {request.role === 'STAFF' && `${request.staffId} • ${request.designation} • ${request.department}`}
+                      {request.role === 'DRIVER' && `License: ${request.licenseNo} • ${request.experienceYears} years experience`}
+                      {request.role === 'ADMIN' && `Administrator ID: ${request.adminId}`}
+                      {' • Submitted '}
+                      {new Date(request.submittedAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={registrationActionId === request.id}
+                      onClick={() => handleRegistrationAction(request, 'approve')}
+                    >
+                      {registrationActionId === request.id ? 'Working...' : 'Approve'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={registrationActionId === request.id}
+                      onClick={() => handleRegistrationAction(request, 'reject')}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
