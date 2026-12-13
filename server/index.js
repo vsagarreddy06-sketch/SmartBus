@@ -224,11 +224,14 @@ function requireAdmin(req, res, next) {
 }
 
 const jwtSecret = process.env.JWT_SECRET;
-if (!jwtSecret && process.env.NODE_ENV === 'production') {
-  console.error('JWT_SECRET is required in production.');
-  process.exit(1);
+const effectiveJwtSecret = jwtSecret || crypto.randomBytes(48).toString('hex');
+if (!jwtSecret) {
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('WARNING: JWT_SECRET is not configured. Using an ephemeral process secret; configure JWT_SECRET before production use.');
+  } else {
+    console.warn('JWT_SECRET is not configured. Using a local development secret.');
+  }
 }
-const effectiveJwtSecret = jwtSecret || 'development-only-secret-change-me';
 
 function requireAuth(req, res, next) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
