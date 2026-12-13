@@ -39,7 +39,11 @@ export function AdminPortal({
   const loadVerifications = useCallback(async () => {
     setVerificationError('');
     try {
-      const res = await fetch('/api/passes/verifications');
+      const res = await fetch('/api/passes/verifications', {
+        headers: {
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+      });
       if (!res.ok) {
         throw new Error(`Request failed (${res.status})`);
       }
@@ -167,10 +171,24 @@ export function AdminPortal({
     }
   };
 
-  const handleSaveCollege = (e) => {
+  const handleSaveCollege = async (e) => {
     e.preventDefault();
-    onUpdateCollegeSettings(collegeForm);
-    alert('Institution & Transport Settings Updated!');
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify(collegeForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to save settings.');
+      onUpdateCollegeSettings(data.collegeSettings);
+      alert('Institution & Transport Settings Updated!');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to save settings.');
+    }
   };
 
   const handleTogglePassStatus = async (studentId, currentStatus) => {
@@ -179,7 +197,22 @@ export function AdminPortal({
       ? 'Suspend this student\'s transport pass? They will be denied boarding.'
       : 'Reactivate this student\'s transport pass?';
     if (!confirm(confirmMsg)) return;
-    alert(`Pass ${newStatus === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} successfully! Student will be notified.`);
+    try {
+      const res = await fetch(`/api/students/${studentId}/pass-status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify({ passStatus: newStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to update pass status.');
+      alert(`Pass ${newStatus === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} successfully!`);
+      window.location.reload();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to update pass status.');
+    }
   };
 
   const handleRegistrationAction = async (request, action) => {

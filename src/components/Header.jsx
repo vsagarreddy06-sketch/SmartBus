@@ -79,6 +79,11 @@ export function Header({
       { id: 'verification',     label: 'Verify a pass',        icon: ShieldCheck },
       { id: 'boarding-history', label: 'Verification history', icon: History },
     ],
+    parent: [
+      { id: 'dashboard', label: 'Overview', icon: Navigation },
+      { id: 'tracking', label: 'Track student bus', icon: MapPin },
+      { id: 'notifications', label: 'Alerts', icon: Bell },
+    ],
     admin: [
       { id: 'fleet',         label: 'Fleet overview',  icon: MapPin },
       { id: 'buses',         label: 'Vehicles',        icon: Bus },
@@ -217,6 +222,18 @@ export function Header({
               {!currentUser && (
                 <Lock size={12} aria-hidden="true" />
               )}
+            </button>
+
+            {/* Parent */}
+            <button
+              id="role-btn-parent"
+              className={`role-btn ${activeRole === 'parent' ? 'active' : ''}`}
+              onClick={() => handleRoleButtonClick('parent')}
+              title={currentUser ? 'Parent Portal' : 'Sign in as Parent'}
+            >
+              <UserCheck size={14} />
+              Parent
+              {!currentUser && <Lock size={12} aria-hidden="true" />}
             </button>
 
             {/* Driver */}

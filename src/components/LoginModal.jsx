@@ -3,7 +3,6 @@ import {
   Bus, UserCheck, Shield, KeyRound, Lock, X, Check, CheckCircle2, AlertCircle, Sparkles, LogIn,
   Eye, EyeOff, UserPlus, ArrowLeft, Mail, Phone, GraduationCap, Building2, User
 } from 'lucide-react';
-import { initialStudents, initialDrivers, initialStaff, initialAdmins } from '../../server/initialData.js';
 export const DEPARTMENT_SECTIONS = {
   'Computer Science & Engineering (CSE)': [
     'Section A', 'Section B', 'Section C', 'Section D', 'Section E', 'Section F', 'Section G'
@@ -126,33 +125,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
       }
     } catch (err) {
       setIsLoading(false);
-      // Offline fallback: find the real user record to preserve the correct id
-      const allUsers = [
-        ...initialStudents.map(s => ({ ...s, role: 'STUDENT' })),
-        ...initialDrivers.map(d => ({ ...d, role: 'DRIVER' })),
-        ...initialStaff.map(st => ({ ...st, role: 'STAFF' })),
-        ...initialAdmins.map(a => ({ ...a, role: 'ADMIN' })),
-      ];
-      const query = (username || '').trim().toLowerCase();
-      const matched = allUsers.find(u =>
-        selectedRole === (u.role || '').toUpperCase() && (
-          (u.username && u.username.toLowerCase() === query) ||
-          (u.email && u.email.toLowerCase() === query) ||
-          (u.rollNumber && u.rollNumber.toLowerCase() === query) ||
-          (u.phone && u.phone.toLowerCase() === query) ||
-          (u.id && u.id.toLowerCase() === query) ||
-          (u.staffId && u.staffId.toLowerCase() === query) ||
-          (u.licenseNo && u.licenseNo.toLowerCase() === query) ||
-          (u.adminId && u.adminId.toLowerCase() === query)
-        )
-      );
-      if (matched) {
-        const { passwordHash, salt, ...safeUser } = matched;
-        onLoginSuccess({ ...safeUser, role: selectedRole }, `DEMO_TOKEN_${selectedRole}`);
-      } else {
-        onLoginSuccess({ username: username || 'demo.user', role: selectedRole, name: 'GIST Demo User' }, `DEMO_TOKEN_${selectedRole}`);
-      }
-      onClose();
+      setErrorMessage('Unable to contact the GIST SmartBus server. Please try again.');
     }
   };
 
@@ -238,7 +211,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
       }
     } catch (err) {
       setIsLoading(false);
-      setForgotSuccessMessage(`Password reset link dispatched to ${forgotIdentifier}`);
+      setErrorMessage('Unable to contact the password reset service. Please try again.');
     }
   };
 
@@ -264,27 +237,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
       }
     } catch (err) {
       setIsLoading(false);
-      // Offline fallback: look up the real record to preserve id
-      const allUsers = [
-        ...initialStudents.map(s => ({ ...s, role: 'STUDENT' })),
-        ...initialDrivers.map(d => ({ ...d, role: 'DRIVER' })),
-        ...initialStaff.map(st => ({ ...st, role: 'STAFF' })),
-        ...initialAdmins.map(a => ({ ...a, role: 'ADMIN' })),
-      ];
-      const query = demoUsername.trim().toLowerCase();
-      const matched = allUsers.find(u =>
-        demoRole === (u.role || '').toUpperCase() && (
-          (u.username && u.username.toLowerCase() === query) ||
-          (u.email && u.email.toLowerCase() === query)
-        )
-      );
-      if (matched) {
-        const { passwordHash, salt, ...safeUser } = matched;
-        onLoginSuccess({ ...safeUser, role: demoRole }, `DEMO_TOKEN_${demoRole}`);
-      } else {
-        onLoginSuccess({ username: demoUsername, role: demoRole }, `DEMO_TOKEN_${demoRole}`);
-      }
-      onClose();
+      setErrorMessage('Unable to contact the GIST SmartBus server. Please try again.');
     }
   };
 
@@ -391,7 +344,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(4, 1fr)',
+                gridTemplateColumns: 'repeat(5, 1fr)',
                 gap: '4px',
                 background: 'rgba(7, 15, 30, 0.7)',
                 padding: '4px',
@@ -426,6 +379,13 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialMode = 'sig
                 style={{ justifyContent: 'center', padding: '8px 4px', fontSize: '0.78rem' }}
               >
                 🛡️ Admin
+              </button>
+              <button
+                className={`role-btn ${selectedRole === 'PARENT' ? 'active' : ''}`}
+                onClick={() => { setSelectedRole('PARENT'); resetFeedback(); }}
+                style={{ justifyContent: 'center', padding: '8px 4px', fontSize: '0.78rem' }}
+              >
+                👨‍👩‍👧 Parent
               </button>
             </div>
 

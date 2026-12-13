@@ -1453,7 +1453,7 @@ export const initialStudents = [
     "branch": "CSE",
     "year": "1st Year",
     "section": "Section A",
-    "photo": "https://images.unsplash.com/photo-1500000000002?w=150&auto=format&fit=crop&q=80",
+    "photo": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
     "assignedBusId": "BUS-101",
     "assignedBusName": "GIST-01 (Nellore City Express)",
     "assignedRouteId": "R-01",

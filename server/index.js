@@ -5,6 +5,10 @@ import http from 'http';
 import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import fs from 'fs';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import {
   initialBuses, initialRoutes, initialDrivers, initialStudents,
   initialStaff, initialAdmins, initialVerifications, initialNotifications, collegeInfo,
@@ -15,8 +19,33 @@ import {
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean);
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
+app.use(cors({
+  origin: allowedOrigins.length
+    ? (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin))
+    : true,
+  credentials: true,
+}));
+app.use(express.json({ limit: '1mb' }));
+app.use((req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) persistState();
+    });
+  }
+  next();
+});
+app.use('/api/auth', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many authentication attempts. Please try again later.' },
+}));
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPath = path.resolve(__dirname, '..', 'dist');
@@ -50,6 +79,17 @@ let drivers = initialDrivers.map(d => initUserWithSecurePassword(d));
 let students = initialStudents.map(s => initUserWithSecurePassword(s));
 let staffMembers = initialStaff.map(st => initUserWithSecurePassword(st));
 let admins = initialAdmins.map(a => initUserWithSecurePassword(a));
+let parents = [
+  initUserWithSecurePassword({
+    id: 'P-01',
+    name: 'GIST Parent',
+    username: 'parent',
+    email: 'parent@gist.edu',
+    phone: '+91 90000 00000',
+    linkedStudentId: 'STU-2024-001',
+    role: 'PARENT',
+  }),
+];
 let registrationRequests = [];
 const authSessions = new Map();
 let verifications = [...initialVerifications];
@@ -59,6 +99,52 @@ let applications = [...initialApplications];
 let auditLogs = [...initialAuditLogs];
 let calendarEvents = [...initialCalendarEvents];
 let dailyReport = { ...initialDailyReport };
+
+const dataDirectory = path.resolve(process.env.DATA_DIR || path.resolve(__dirname, '..', '.data'));
+const stateFile = path.join(dataDirectory, 'smartbus-state.json');
+const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
+
+function persistState() {
+  if (hasDatabaseUrl) return;
+  fs.mkdirSync(dataDirectory, { recursive: true });
+  fs.writeFileSync(stateFile, JSON.stringify({
+    buses, routes, drivers, students, staffMembers, admins, parents, registrationRequests,
+    verifications, notifications, collegeSettings, applications, auditLogs,
+    calendarEvents, dailyReport,
+  }, null, 2));
+}
+
+function restoreState() {
+  if (hasDatabaseUrl) {
+    console.warn('DATABASE_URL is configured, but this build requires the PostgreSQL migration adapter before state can be persisted. Migrations are in database/migrations.');
+    return;
+  }
+  if (!fs.existsSync(stateFile)) return;
+  try {
+    const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    if (saved.buses) buses = saved.buses;
+    if (saved.routes) routes = saved.routes;
+    if (saved.drivers) drivers = saved.drivers;
+    if (saved.students) students = saved.students;
+    if (saved.staffMembers) staffMembers = saved.staffMembers;
+    if (saved.admins) admins = saved.admins;
+    if (saved.parents) parents = saved.parents;
+    if (saved.registrationRequests) registrationRequests = saved.registrationRequests;
+    if (saved.verifications) verifications = saved.verifications;
+    if (saved.notifications) notifications = saved.notifications;
+    if (saved.collegeSettings) collegeSettings = saved.collegeSettings;
+    if (saved.applications) applications = saved.applications;
+    if (saved.auditLogs) auditLogs = saved.auditLogs;
+    if (saved.calendarEvents) calendarEvents = saved.calendarEvents;
+    if (saved.dailyReport) dailyReport = saved.dailyReport;
+    console.log(`Restored persistent JSON state from ${stateFile}`);
+  } catch (error) {
+    console.error('Unable to restore persistent state:', error.message);
+  }
+}
+
+restoreState();
+setInterval(persistState, 5000).unref();
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -122,20 +208,73 @@ function sanitizeRegistrationRequest(request) {
 
 function requireAdmin(req, res, next) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-  const session = token && authSessions.get(token);
-  if (!session || session.role !== 'ADMIN') {
+  if (!token) {
     return res.status(403).json({ success: false, error: 'Administrator sign-in is required to review registration requests.' });
   }
-  next();
+  try {
+    const session = jwt.verify(token, effectiveJwtSecret);
+    if (session.role !== 'ADMIN') {
+      return res.status(403).json({ success: false, error: 'Administrator sign-in is required to review registration requests.' });
+    }
+    req.auth = session;
+    next();
+  } catch {
+    return res.status(401).json({ success: false, error: 'Invalid or expired administrator session.' });
+  }
 }
 
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret && process.env.NODE_ENV === 'production') {
+  console.error('JWT_SECRET is required in production.');
+  process.exit(1);
+}
+const effectiveJwtSecret = jwtSecret || 'development-only-secret-change-me';
+
+function requireAuth(req, res, next) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (!token) return res.status(401).json({ success: false, error: 'Authentication required.' });
+  try {
+    req.auth = jwt.verify(token, effectiveJwtSecret);
+    return next();
+  } catch {
+    return res.status(401).json({ success: false, error: 'Invalid or expired session.' });
+  }
+}
+
+function requireRoles(...roles) {
+  return (req, res, next) => {
+    if (!req.auth || !roles.includes(req.auth.role)) {
+      return res.status(403).json({ success: false, error: 'You do not have permission to perform this action.' });
+    }
+    next();
+  };
+}
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    uptimeSeconds: Math.round(process.uptime()),
+    database: hasDatabaseUrl ? 'postgresql-configured-pending-adapter' : 'persistent-json',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.get('/api/bootstrap', (req, res) => {
+  let auth = null;
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (token) {
+    try { auth = jwt.verify(token, effectiveJwtSecret); } catch {}
+  }
+  let visibleStudents = [];
+  if (auth?.role === 'ADMIN') visibleStudents = students.map(sanitizeStudent);
+  if (auth?.role === 'STUDENT') visibleStudents = students.filter((s) => s.id === auth.userId).map(sanitizeStudent);
+  let visibleDrivers = auth?.role === 'ADMIN' ? drivers.map(d => { const { passwordHash, salt, ...safe } = d; return safe; }) : drivers.map(d => ({ id:d.id, name:d.name, status:d.status, assignedBusId:d.assignedBusId, assignedBusName:d.assignedBusName }));
   res.json({
     buses,
     routes,
-    drivers: drivers.map(d => { const { passwordHash, salt, ...safe } = d; return safe; }),
-    students: students.map(sanitizeStudent),
-    staffMembers: staffMembers.map(st => { const { passwordHash, salt, ...safe } = st; return safe; }),
+    drivers: visibleDrivers,
+    students: visibleStudents,
+    staffMembers: auth?.role === 'ADMIN' ? staffMembers.map(st => { const { passwordHash, salt, ...safe } = st; return safe; }) : [],
     verifications,
     notifications,
     collegeSettings,
@@ -162,7 +301,8 @@ app.post('/api/auth/login', (req, res) => {
   else if (role === 'DRIVER') targetList = drivers;
   else if (role === 'STAFF') targetList = staffMembers;
   else if (role === 'ADMIN') targetList = admins;
-  else targetList = [...students, ...drivers, ...staffMembers, ...admins];
+  else if (role === 'PARENT') targetList = parents;
+  else targetList = [...students, ...drivers, ...staffMembers, ...admins, ...parents];
 
   const user = targetList.find(u =>
     (u.username && u.username.toLowerCase() === query) ||
@@ -185,7 +325,11 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const userRole = user.role || role || 'STUDENT';
-  const token = crypto.randomBytes(32).toString('hex');
+  const token = jwt.sign(
+    { userId: user.id, role: userRole, name: user.name },
+    effectiveJwtSecret,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
+  );
   authSessions.set(token, { userId: user.id, role: userRole });
   
   const { passwordHash, salt, ...safeUser } = user;
@@ -412,7 +556,7 @@ app.post('/api/auth/forgot-password', (req, res) => {
   }
 
   const query = identifier.trim().toLowerCase();
-  const user = [...students, ...drivers, ...staffMembers, ...admins].find(u =>
+  const user = [...students, ...drivers, ...staffMembers, ...admins, ...parents].find(u =>
     (u.email && u.email.toLowerCase() === query) ||
     (u.rollNumber && u.rollNumber.toLowerCase() === query) ||
     (u.username && u.username.toLowerCase() === query)
@@ -426,25 +570,73 @@ app.post('/api/auth/forgot-password', (req, res) => {
 });
 
 app.post('/api/auth/change-password', (req, res) => {
-  const { newPassword } = req.body;
+  const { oldPassword, newPassword } = req.body;
   if (!newPassword || newPassword.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  let auth = null;
+  try { auth = jwt.verify(token || '', effectiveJwtSecret); } catch { return res.status(401).json({ success: false, error: 'Authentication required.' }); }
+  const allUsers = [...students, ...drivers, ...staffMembers, ...admins, ...parents];
+  const user = allUsers.find((candidate) => candidate.id === auth.userId);
+  if (!user) return res.status(404).json({ success: false, error: 'User not found.' });
+  if (oldPassword) {
+    const oldHash = hashPasswordWithSalt(oldPassword, user.salt || '');
+    if (user.passwordHash && user.passwordHash !== oldHash) return res.status(401).json({ success: false, error: 'Current password is incorrect.' });
+  }
+  const secureAuth = createSecureUserPassword(newPassword);
+  user.salt = secureAuth.salt;
+  user.passwordHash = secureAuth.passwordHash;
+  persistState();
   res.json({ success: true, message: 'Password changed successfully' });
+});
+
+app.post('/api/auth/logout', requireAuth, (req, res) => {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  authSessions.delete(token);
+  res.json({ success: true, message: 'Logged out successfully.' });
+});
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  const allUsers = [...students, ...drivers, ...staffMembers, ...admins, ...parents];
+  const user = allUsers.find((candidate) => candidate.id === req.auth.userId);
+  if (!user) return res.status(404).json({ success: false, error: 'User account not found.' });
+  const { passwordHash, salt, ...safeUser } = user;
+  res.json({ success: true, user: { ...safeUser, role: req.auth.role } });
 });
 
 // ============================================================
 // STUDENT PROFILE
 // ============================================================
 
+app.get('/api/parents/me', requireAuth, requireRoles('PARENT'), (req, res) => {
+  const parent = parents.find((candidate) => candidate.id === req.auth.userId);
+  if (!parent) return res.status(404).json({ success: false, error: 'Parent account not found.' });
+  const student = students.find((candidate) => candidate.id === parent.linkedStudentId);
+  if (!student) return res.status(404).json({ success: false, error: 'No authorized student is linked to this account.' });
+  const bus = buses.find((candidate) => candidate.id === student.assignedBusId);
+  const route = routes.find((candidate) => candidate.id === student.assignedRouteId);
+  const { passwordHash, salt, ...safeParent } = parent;
+  res.json({
+    success: true,
+    parent: safeParent,
+    student: sanitizeStudent(student),
+    bus: bus || null,
+    route: route || null,
+  });
+});
+
 // Get the currently authenticated student's own data (identity via query param studentId)
-app.get('/api/students/me', (req, res) => {
-  const { studentId } = req.query;
+app.get('/api/students/me', requireAuth, requireRoles('STUDENT', 'ADMIN'), (req, res) => {
+  const studentId = req.auth.role === 'ADMIN' ? req.query.studentId : req.auth.userId;
   if (!studentId) return res.status(400).json({ error: 'studentId query parameter is required.' });
   const student = students.find(s => s.id === studentId);
   if (!student) return res.status(404).json({ error: 'Student not found.' });
   res.json(sanitizeStudent(student));
 });
 
-app.put('/api/students/:id/profile', (req, res) => {
+app.put('/api/students/:id/profile', requireAuth, requireRoles('STUDENT', 'ADMIN'), (req, res) => {
+  if (req.auth.role === 'STUDENT' && req.auth.userId !== req.params.id) {
+    return res.status(403).json({ success: false, error: 'You may only update your own profile.' });
+  }
   const { phone, email, emergencyContact } = req.body;
   const idx = students.findIndex(s => s.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Student not found' });
@@ -459,24 +651,36 @@ app.put('/api/students/:id/profile', (req, res) => {
 // ============================================================
 // TRANSPORT APPLICATIONS
 // ============================================================
-app.get('/api/applications', (req, res) => res.json(applications));
+app.get('/api/applications', requireAuth, requireRoles('STUDENT', 'ADMIN'), (req, res) => {
+  const visible = req.auth.role === 'ADMIN'
+    ? applications
+    : applications.filter((application) => application.studentId === req.auth.userId || application.rollNumber === students.find((s) => s.id === req.auth.userId)?.rollNumber);
+  res.json(visible);
+});
 
-app.post('/api/applications', (req, res) => {
+app.post('/api/applications', requireAuth, requireRoles('STUDENT', 'ADMIN'), (req, res) => {
+  const student = req.auth.role === 'STUDENT'
+    ? students.find((candidate) => candidate.id === req.auth.userId)
+    : null;
+  if (req.auth.role === 'STUDENT' && !student) return res.status(404).json({ success:false, error:'Student account not found.' });
   const app2 = {
+    ...req.body,
     id: `APP-2026-${Math.floor(100 + Math.random() * 900)}`,
     status: 'PENDING',
     submittedAt: new Date().toISOString(),
     reviewedAt: null, reviewedBy: null, rejectionReason: null,
     assignedBusId: null, assignedBusName: null, assignedRouteId: null,
     assignedRouteName: null, assignedPickupStop: null, generatedPassNumber: null,
-    ...req.body,
+    studentId: req.auth.role === 'STUDENT' ? req.auth.userId : req.body.studentId,
+    studentName: req.auth.role === 'STUDENT' ? student.name : req.body.studentName,
+    rollNumber: req.auth.role === 'STUDENT' ? student.rollNumber : req.body.rollNumber,
   };
   applications.unshift(app2);
   broadcast('APPLICATION_SUBMITTED', app2);
   res.status(201).json(app2);
 });
 
-app.put('/api/applications/:id/approve', (req, res) => {
+app.put('/api/applications/:id/approve', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const { assignedBusId, assignedRouteId, assignedPickupStop, reviewedBy } = req.body;
   const idx = applications.findIndex(a => a.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Application not found' });
@@ -530,7 +734,7 @@ app.put('/api/applications/:id/approve', (req, res) => {
   res.json({ success: true, application: applications[idx], passNumber: passNo });
 });
 
-app.put('/api/applications/:id/reject', (req, res) => {
+app.put('/api/applications/:id/reject', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const { rejectionReason, reviewedBy } = req.body;
   const idx = applications.findIndex(a => a.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Application not found' });
@@ -551,7 +755,7 @@ app.put('/api/applications/:id/reject', (req, res) => {
 // ============================================================
 // PASS VERIFICATION
 // ============================================================
-app.post('/api/passes/verify', (req, res) => {
+app.post('/api/passes/verify', requireAuth, requireRoles('STAFF', 'DRIVER', 'ADMIN'), (req, res) => {
   const { qrCodeOrPassNo, verifierName } = req.body;
   const key = qrCodeOrPassNo ? qrCodeOrPassNo.trim().toUpperCase() : '';
   const student = students.find(s =>
@@ -575,6 +779,8 @@ app.post('/api/passes/verify', (req, res) => {
     result = { verified: false, reason: 'PASS_EXPIRED', bannerText: 'INVALID TRANSPORT PASS – EXPIRED', bannerReason: `Pass expired on ${student.expiryDate || 'past date'}`, student: safeStudent };
   } else if (student.passStatus === 'SUSPENDED') {
     result = { verified: false, reason: 'PASS_SUSPENDED', bannerText: 'INVALID TRANSPORT PASS – SUSPENDED', bannerReason: 'Pass suspended by Transport Administrator', student: safeStudent };
+  } else if (student.expiryDate && new Date(`${student.expiryDate}T23:59:59`) < new Date()) {
+    result = { verified: false, reason: 'PASS_EXPIRED', bannerText: 'INVALID TRANSPORT PASS – EXPIRED', bannerReason: `Pass expired on ${student.expiryDate}`, student: safeStudent };
   } else {
     // Check duplicate verification within last 5 minutes
     const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
@@ -584,14 +790,25 @@ app.post('/api/passes/verify', (req, res) => {
       new Date(v.verificationTime).getTime() > fiveMinsAgo
     );
 
-    result = {
-      verified: true,
-      reason: isDuplicate ? 'DUPLICATE_BOARDING' : 'VALID',
-      bannerText: 'VALID TRANSPORT PASS',
-      bannerReason: isDuplicate ? 'Approved Boarding Verified (DUPLICATE RE-SCAN ATTEMPT)' : 'Approved Boarding Verified',
-      isDuplicate,
-      student: safeStudent,
-    };
+    if (isDuplicate) {
+      result = {
+        verified: false,
+        reason: 'ALREADY_BOARDED',
+        bannerText: 'ALREADY BOARDED',
+        bannerReason: 'This student was already verified within the last 5 minutes',
+        isDuplicate: true,
+        student: safeStudent,
+      };
+    } else {
+      result = {
+        verified: true,
+        reason: 'VALID',
+        bannerText: 'VALID TRANSPORT PASS',
+        bannerReason: 'Approved Boarding Verified',
+        isDuplicate: false,
+        student: safeStudent,
+      };
+    }
   }
 
   const record = {
@@ -605,7 +822,7 @@ app.post('/api/passes/verify', (req, res) => {
     boardingStop: student?.pickupStop || 'N/A',
     verifiedBy: verifierName || 'Transport Inspector',
     verificationTime: new Date().toISOString(),
-    status: result.verified ? 'VALID' : 'INVALID',
+    status: result.reason === 'VALID' ? 'VALID' : result.reason === 'ALREADY_BOARDED' ? 'ALREADY_BOARDED' : 'INVALID',
     remarks: result.bannerReason,
   };
 
@@ -618,17 +835,24 @@ app.post('/api/passes/verify', (req, res) => {
   res.json({ ...result, verificationRecord: record, timestamp: new Date().toISOString() });
 });
 
-app.get('/api/passes/verifications', (req, res) => res.json(verifications));
+app.get('/api/passes/verifications', requireAuth, requireRoles('STAFF', 'DRIVER', 'ADMIN'), (req, res) => res.json(verifications));
 
 // ============================================================
 // AUDIT LOGS
 // ============================================================
-app.get('/api/audit-logs', (req, res) => res.json(auditLogs));
+app.get('/api/audit-logs', requireAuth, requireRoles('ADMIN'), (req, res) => res.json(auditLogs));
 
 // ============================================================
 // TRANSPORT CALENDAR
 // ============================================================
 app.get('/api/calendar', (req, res) => res.json(calendarEvents));
+
+app.put('/api/admin/settings', requireAuth, requireRoles('ADMIN'), (req, res) => {
+  collegeSettings = { ...collegeSettings, ...req.body };
+  persistState();
+  broadcast('COLLEGE_SETTINGS_UPDATED', collegeSettings);
+  res.json({ success: true, collegeSettings });
+});
 
 app.post('/api/calendar', (req, res) => {
   const event = {
@@ -649,7 +873,7 @@ app.delete('/api/calendar/:id', (req, res) => {
 // ============================================================
 // DAILY REPORTS
 // ============================================================
-app.get('/api/reports/daily', (req, res) => {
+app.get('/api/reports/daily', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const report = {
     ...dailyReport,
     reportDate: new Date().toISOString().split('T')[0],
@@ -667,14 +891,14 @@ app.get('/api/reports/daily', (req, res) => {
 // BUSES
 // ============================================================
 app.get('/api/buses', (req, res) => res.json(buses));
-app.post('/api/buses', (req, res) => {
+app.post('/api/buses', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const b = { id: `BUS-${Date.now().toString().slice(-4)}`, speed: 0, status: 'STOPPED', currentLocation: { lat: 14.4882639, lng: 79.9552124, lastUpdated: new Date().toISOString() }, assignedStudentsCount: 0, fuelLevel: 100, ...req.body };
   buses.push(b);
   addAuditLog('GIST Transport Admin', 'BUS_ADDED', 'Bus', b.id, b.name, `New bus ${b.busNumber} registered.`, 'INFO');
   broadcast('BUS_ADDED', b);
   res.status(201).json(b);
 });
-app.delete('/api/buses/:id', (req, res) => {
+app.delete('/api/buses/:id', requireAuth, requireRoles('ADMIN'), (req, res) => {
   buses = buses.filter(b => b.id !== req.params.id);
   broadcast('BUS_DELETED', req.params.id);
   res.json({ success: true });
@@ -683,11 +907,22 @@ app.delete('/api/buses/:id', (req, res) => {
 // ============================================================
 // DRIVER LOCATION
 // ============================================================
-app.post('/api/driver/update-location', (req, res) => {
+app.post('/api/driver/update-location', requireAuth, requireRoles('DRIVER', 'ADMIN'), (req, res) => {
   const { busId, lat, lng, speed, heading, status, nextStopName, estimatedArrivalNextStop, etaCollege } = req.body;
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    return res.status(400).json({ success: false, error: 'Invalid GPS coordinates.' });
+  }
   const idx = buses.findIndex(b => b.id === busId);
   if (idx === -1) return res.status(404).json({ error: 'Bus not found' });
-  buses[idx].currentLocation = { lat: parseFloat(lat), lng: parseFloat(lng), lastUpdated: new Date().toISOString(), heading: heading ?? buses[idx].currentLocation.heading };
+  if (req.auth.role === 'DRIVER') {
+    const driver = drivers.find((d) => d.id === req.auth.userId);
+    if (!driver || driver.assignedBusId !== busId) {
+      return res.status(403).json({ success: false, error: 'You may only share GPS for your assigned bus.' });
+    }
+  }
+  buses[idx].currentLocation = { lat: latitude, lng: longitude, lastUpdated: new Date().toISOString(), heading: heading ?? buses[idx].currentLocation.heading };
   if (speed !== undefined) buses[idx].speed = parseFloat(speed);
   if (status) buses[idx].status = status;
   if (nextStopName) buses[idx].nextStopName = nextStopName;
@@ -701,14 +936,14 @@ app.post('/api/driver/update-location', (req, res) => {
 // ROUTES
 // ============================================================
 app.get('/api/routes', (req, res) => res.json(routes));
-app.post('/api/routes', (req, res) => {
+app.post('/api/routes', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const r = { id: `R-${Date.now().toString().slice(-4)}`, activeBusesCount: 0, stops: [], polyline: [], ...req.body };
   routes.push(r);
   addAuditLog('GIST Transport Admin', 'ROUTE_ADDED', 'Route', r.id, r.name, `New route "${r.name}" created.`, 'INFO');
   broadcast('ROUTE_ADDED', r);
   res.status(201).json(r);
 });
-app.delete('/api/routes/:id', (req, res) => {
+app.delete('/api/routes/:id', requireAuth, requireRoles('ADMIN'), (req, res) => {
   routes = routes.filter(r => r.id !== req.params.id);
   broadcast('ROUTE_DELETED', req.params.id);
   res.json({ success: true });
@@ -718,14 +953,14 @@ app.delete('/api/routes/:id', (req, res) => {
 // DRIVERS
 // ============================================================
 app.get('/api/drivers', (req, res) => res.json(drivers));
-app.post('/api/drivers', (req, res) => {
+app.post('/api/drivers', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const d = { id: `D-${Date.now().toString().slice(-3)}`, status: 'OFF_DUTY', rating: 5.0, ...req.body };
   drivers.push(d);
   addAuditLog('GIST Transport Admin', 'DRIVER_ADDED', 'Driver', d.id, d.name, `New driver ${d.name} registered.`, 'INFO');
   broadcast('DRIVER_ADDED', d);
   res.status(201).json(d);
 });
-app.delete('/api/drivers/:id', (req, res) => {
+app.delete('/api/drivers/:id', requireAuth, requireRoles('ADMIN'), (req, res) => {
   drivers = drivers.filter(d => d.id !== req.params.id);
   broadcast('DRIVER_DELETED', req.params.id);
   res.json({ success: true });
@@ -734,8 +969,8 @@ app.delete('/api/drivers/:id', (req, res) => {
 // ============================================================
 // STUDENTS (Admin-facing — returns sanitized list; passwords never exposed)
 // ============================================================
-app.get('/api/students', (req, res) => res.json(students.map(sanitizeStudent)));
-app.post('/api/students', (req, res) => {
+app.get('/api/students', requireAuth, requireRoles('ADMIN'), (req, res) => res.json(students.map(sanitizeStudent)));
+app.post('/api/students', requireAuth, requireRoles('ADMIN'), (req, res) => {
   const passNo = `GIST-TP-2026-${Math.floor(100000 + Math.random() * 900000)}`;
   const s = { id: `STU-2024-${Math.floor(100 + Math.random() * 900)}`, hasTransportRegistration: true, passNumber: passNo, passStatus: 'ACTIVE', issueDate: '2026-06-01', expiryDate: '2027-05-31', role: 'STUDENT', ...req.body };
   students.push(s);
@@ -743,17 +978,30 @@ app.post('/api/students', (req, res) => {
   broadcast('STUDENT_ADDED', sanitizeStudent(s));
   res.status(201).json(sanitizeStudent(s));
 });
-app.delete('/api/students/:id', (req, res) => {
+app.delete('/api/students/:id', requireAuth, requireRoles('ADMIN'), (req, res) => {
   students = students.filter(s => s.id !== req.params.id);
   broadcast('STUDENT_DELETED', req.params.id);
   res.json({ success: true });
+});
+
+app.put('/api/students/:id/pass-status', requireAuth, requireRoles('ADMIN'), (req, res) => {
+  const idx = students.findIndex((student) => student.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ success:false, error:'Student not found.' });
+  if (!['ACTIVE', 'SUSPENDED'].includes(req.body.passStatus)) {
+    return res.status(400).json({ success:false, error:'Pass status must be ACTIVE or SUSPENDED.' });
+  }
+  students[idx].passStatus = req.body.passStatus;
+  broadcast('STUDENT_UPDATED', sanitizeStudent(students[idx]));
+  addAuditLog(req.auth.name || 'GIST Transport Admin', 'PASS_STATUS_UPDATED', 'Student', students[idx].id, students[idx].name, `Pass status changed to ${req.body.passStatus}.`, 'INFO');
+  persistState();
+  res.json({ success:true, student:sanitizeStudent(students[idx]) });
 });
 
 // ============================================================
 // NOTIFICATIONS
 // ============================================================
 app.get('/api/notifications', (req, res) => res.json(notifications));
-app.post('/api/notifications', (req, res) => {
+app.post('/api/notifications', requireAuth, requireRoles('ADMIN', 'DRIVER', 'STAFF'), (req, res) => {
   const n = { id: `NOTIF-${Date.now()}`, timestamp: new Date().toISOString(), type: req.body.type || 'INFO', targetRoute: req.body.targetRoute || 'ALL', ...req.body };
   notifications.unshift(n);
   broadcast('NOTIFICATION_ADDED', n);

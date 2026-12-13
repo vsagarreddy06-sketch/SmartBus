@@ -3,9 +3,19 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-
 import L from 'leaflet';
 import { Plus, Minus, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 
+function getGpsStatus(bus) {
+  if (bus.status === 'STOPPED') return 'OFFLINE';
+  const lastUpdated = bus.currentLocation?.lastUpdated;
+  if (!lastUpdated) return 'OFFLINE';
+  const ageSeconds = (Date.now() - new Date(lastUpdated).getTime()) / 1000;
+  if (!Number.isFinite(ageSeconds) || ageSeconds > 300) return 'STALE';
+  if (ageSeconds >= 90) return 'STALE';
+  return 'LIVE';
+}
+
 // Custom SVG Icons for Leaflet
 const createBusIcon = (busNumber, status) => {
-  const isLive = status === 'ON_TRIP';
+  const isLive = status === 'LIVE';
   const color = isLive ? '#06b6d4' : status === 'DELAYED' ? '#f59e0b' : '#64748b';
   
   return L.divIcon({
@@ -301,12 +311,13 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
         {/* Render Active Buses */}
         {buses.map((bus) => {
           if (!bus.currentLocation || !bus.currentLocation.lat) return null;
+          const gpsStatus = getGpsStatus(bus);
 
           return (
             <Marker
               key={bus.id}
               position={[bus.currentLocation.lat, bus.currentLocation.lng]}
-              icon={createBusIcon(bus.name, bus.status)}
+              icon={createBusIcon(bus.name, getGpsStatus(bus))}
             >
               <Popup>
                 <div style={{ padding: '6px', minWidth: '190px' }}>
@@ -318,11 +329,11 @@ export function MapView({ buses = [], selectedBusId = null, routes = [], activeR
                         padding: '2px 6px',
                         borderRadius: '4px',
                         fontWeight: 800,
-                        background: bus.status === 'ON_TRIP' ? 'var(--badge-live-bg)' : 'var(--badge-delayed-bg)',
-                        color: bus.status === 'ON_TRIP' ? 'var(--badge-live-text)' : 'var(--badge-delayed-text)',
+                        background: gpsStatus === 'LIVE' ? 'var(--badge-live-bg)' : gpsStatus === 'STALE' ? 'var(--badge-delayed-bg)' : 'var(--badge-stopped-bg)',
+                        color: gpsStatus === 'LIVE' ? 'var(--badge-live-text)' : gpsStatus === 'STALE' ? 'var(--badge-delayed-text)' : 'var(--badge-stopped-text)',
                       }}
                     >
-                      {bus.status}
+                      {gpsStatus}
                     </span>
                   </div>
 

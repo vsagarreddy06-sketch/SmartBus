@@ -9,13 +9,13 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
 
   const [tripActive, setTripActive] = useState(assignedBus.status === 'ON_TRIP');
   const [isPaused, setIsPaused] = useState(false);
-  const [simulationActive, setSimulationActive] = useState(false);
   const [simSpeed, setSimSpeed] = useState(40); // km/h
   const [currentPolyIndex, setCurrentPolyIndex] = useState(0);
   const [statusMessage, setStatusMessage] = useState('Trip Console Ready');
   const [customAlertText, setCustomAlertText] = useState('');
   const [showQrModal, setShowQrModal] = useState(false);
   const [activePassengerCount, setActivePassengerCount] = useState(38);
+  const [gpsWatchId, setGpsWatchId] = useState(null);
 
   useEffect(() => {
     const sectionIds = {
@@ -34,7 +34,6 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
   const handleStartTrip = () => {
     setTripActive(true);
     setIsPaused(false);
-    setSimulationActive(true);
     setStatusMessage('Trip Started — Live GPS Telemetry Active');
 
     // Attempt browser Geolocation API if available
@@ -57,6 +56,28 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
           },
           { enableHighAccuracy: true, timeout: 4000, maximumAge: 0 }
         );
+        const watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (pos.coords.accuracy > 100) {
+              setStatusMessage(`GPS accuracy warning: ${Math.round(pos.coords.accuracy)}m`);
+              return;
+            }
+            onUpdateLocation({
+              busId: assignedBus.id,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              speed: pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : simSpeed,
+              heading: pos.coords.heading ?? 0,
+              status: 'ON_TRIP',
+              nextStopName: assignedBus.nextStopName,
+              etaCollege: assignedBus.etaCollege,
+            });
+            setStatusMessage(`Live GPS: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${Math.round(pos.coords.accuracy)}m)`);
+          },
+          (err) => setStatusMessage(`GPS unavailable: ${err.message}`),
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+        );
+        setGpsWatchId(watchId);
       } catch (e) {
         setStatusMessage('GPS Hardware Unsupported: Operating on Route Simulation');
       }
@@ -75,7 +96,6 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
 
   const handlePauseTrip = () => {
     setIsPaused(true);
-    setSimulationActive(false);
     setStatusMessage('Trip Paused — Stationed at Bus Stop');
     onUpdateLocation({
       busId: assignedBus.id,
@@ -90,7 +110,6 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
 
   const handleResumeTrip = () => {
     setIsPaused(false);
-    setSimulationActive(true);
     setStatusMessage('Trip Resumed — Resuming Live Telemetry');
     onUpdateLocation({
       busId: assignedBus.id,
@@ -107,7 +126,10 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
     if (!confirm('Are you sure you want to end this trip? Telemetry broadcast will stop.')) return;
     setTripActive(false);
     setIsPaused(false);
-    setSimulationActive(false);
+    if (gpsWatchId !== null && navigator.geolocation?.clearWatch) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      setGpsWatchId(null);
+    }
     setStatusMessage('Trip Completed — Bus Stationed at GIST Campus Depot');
     onUpdateLocation({
       busId: assignedBus.id,
@@ -158,41 +180,6 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
       { enableHighAccuracy: true }
     );
   };
-
-  // Route Simulation Effect
-  useEffect(() => {
-    let interval = null;
-    if (simulationActive && !isPaused && assignedRoute.polyline && assignedRoute.polyline.length > 0) {
-      interval = setInterval(() => {
-        setCurrentPolyIndex((prev) => {
-          const nextIndex = (prev + 1) % assignedRoute.polyline.length;
-          const [lat, lng] = assignedRoute.polyline[nextIndex];
-          
-          const stopIndex = Math.min(
-            Math.floor((nextIndex / assignedRoute.polyline.length) * assignedRoute.stops.length),
-            assignedRoute.stops.length - 1
-          );
-          const nextStop = assignedRoute.stops[stopIndex]?.name || 'GIST Main Campus Gate';
-          const remainingMins = Math.max(2, (assignedRoute.polyline.length - nextIndex) * 4);
-
-          onUpdateLocation({
-            busId: assignedBus.id,
-            lat,
-            lng,
-            speed: simSpeed,
-            status: 'ON_TRIP',
-            nextStopName: nextStop,
-            estimatedArrivalNextStop: `${Math.max(1, Math.floor(remainingMins / 3))} mins`,
-            etaCollege: `${remainingMins} mins`,
-          });
-
-          setStatusMessage(`Transmitting position on route to ${nextStop}...`);
-          return nextIndex;
-        });
-      }, 3000);
-    }
-    return () => clearInterval(interval);
-  }, [simulationActive, isPaused, assignedRoute, simSpeed, assignedBus.id]);
 
   const handleQuickBroadcast = (alertMsg, type = 'WARNING') => {
     onPostNotification({
@@ -363,41 +350,6 @@ export function DriverPortal({ drivers, buses, routes, onUpdateLocation, onPostN
                 Share Smartphone Hardware GPS Now
               </button>
 
-              <div style={{ padding: '12px', background: 'var(--bg-muted)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.88rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Gauge size={16} color="var(--accent-gold)" />
-                    Demo Route Simulator Mode
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={simulationActive}
-                    onChange={(e) => setSimulationActive(e.target.checked)}
-                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                    aria-label="Toggle demo route simulation mode"
-                  />
-                </div>
-
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  Animates bus movement along route polyline for live student tracking test.
-                </div>
-
-                {simulationActive && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Simulated Speed:</span>
-                    <input
-                      type="range"
-                      min="20"
-                      max="70"
-                      value={simSpeed}
-                      onChange={(e) => setSimSpeed(Number(e.target.value))}
-                      style={{ flex: 1 }}
-                      aria-label="Adjust simulated speed"
-                    />
-                    <span style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent-cyan)' }}>{simSpeed} km/h</span>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
 

@@ -8,7 +8,11 @@ export function ReportsTab({ buses, students, verifications }) {
   const generateReport = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/reports/daily');
+      const res = await fetch('/api/reports/daily', {
+        headers: {
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+      });
       const data = await res.json();
       setReport(data);
     } catch {

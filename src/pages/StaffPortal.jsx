@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, QrCode, Search, CheckCircle2, XCircle, AlertTriangle, User, Bus, MapPin, Clock, History, RefreshCw, Camera } from 'lucide-react';
+import { Html5Qrcode } from 'html5-qrcode';
+import { getStudentPhoto } from '../utils/studentPhoto';
 
 const fallbackStudentPhoto = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80';
 
@@ -7,6 +9,8 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
   const [searchInput, setSearchInput] = useState('');
   const [lastResult, setLastResult] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [scanner, setScanner] = useState(null);
+  const [cameraError, setCameraError] = useState('');
 
   useEffect(() => {
     const sectionIds = {
@@ -25,7 +29,10 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
     try {
       const res = await fetch('/api/passes/verify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
         body: JSON.stringify({
           qrCodeOrPassNo: searchInput.trim(),
           verifierName: currentUser?.name || 'Prof. K. Ramanaiah Naidu',
@@ -39,37 +46,11 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
       }
     } catch (err) {
       setIsVerifying(false);
-      // Client fallback matching
-      const found = students.find(
-        (s) =>
-          (s.passNumber && s.passNumber.toUpperCase() === searchInput.trim().toUpperCase()) ||
-          (s.rollNumber && s.rollNumber.toUpperCase() === searchInput.trim().toUpperCase())
-      );
-      const isVal = found && found.hasTransportRegistration && found.passStatus === 'ACTIVE';
-      
-      let bannerText = 'INVALID TRANSPORT PASS';
-      let invalidReason = 'Student Pass Code Not Found in Records';
-      if (found) {
-        if (!found.hasTransportRegistration || found.passStatus === 'NONE') {
-          bannerText = 'INVALID TRANSPORT PASS';
-          invalidReason = 'No Active Transport Registration';
-        } else if (found.passStatus === 'EXPIRED') {
-          bannerText = 'INVALID TRANSPORT PASS – EXPIRED';
-          invalidReason = `Pass Expired on ${found.expiryDate || 'past date'}`;
-        } else if (found.passStatus === 'SUSPENDED') {
-          bannerText = 'INVALID TRANSPORT PASS – SUSPENDED';
-          invalidReason = 'Pass Suspended by Administrator';
-        } else if (found.passStatus === 'ACTIVE') {
-          bannerText = 'VALID TRANSPORT PASS';
-          invalidReason = 'Approved Boarding Verified';
-        }
-      }
-
       setLastResult({
-        verified: isVal,
-        bannerText: bannerText,
-        bannerReason: invalidReason,
-        student: found,
+        verified: false,
+        bannerText: 'VERIFICATION SERVICE UNAVAILABLE',
+        bannerReason: err instanceof Error ? err.message : 'Unable to verify this pass.',
+        student: null,
         timestamp: new Date().toISOString(),
       });
     }
@@ -77,56 +58,50 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
 
   const handleQuickScanDemo = (passOrRoll) => {
     setSearchInput(passOrRoll);
-    setTimeout(() => {
-      const found = students.find(
-        (s) =>
-          (s.passNumber && s.passNumber.toUpperCase() === passOrRoll.toUpperCase()) ||
-          (s.rollNumber && s.rollNumber.toUpperCase() === passOrRoll.toUpperCase())
+    setIsVerifying(true);
+    fetch('/api/passes/verify', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+      },
+      body: JSON.stringify({
+        qrCodeOrPassNo: passOrRoll,
+        verifierName: currentUser?.name || 'Transport Inspector',
+      }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Pass verification failed.');
+        setLastResult(data);
+        if (data.verificationRecord) onVerifyPass(data.verificationRecord);
+      })
+      .catch((error) => setLastResult({
+        verified: false,
+        bannerText: 'VERIFICATION SERVICE UNAVAILABLE',
+        bannerReason: error.message,
+        student: null,
+      }))
+      .finally(() => setIsVerifying(false));
+  };
+
+  const startCameraScanner = async () => {
+    setCameraError('');
+    try {
+      const html5QrCode = scanner || new Html5Qrcode('staff-qr-reader');
+      setScanner(html5QrCode);
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
+        (decodedText) => {
+          setSearchInput(decodedText);
+          html5QrCode.stop().catch(() => {});
+        },
+        () => {}
       );
-      const isVal = found && found.hasTransportRegistration && found.passStatus === 'ACTIVE';
-      
-      let bannerText = 'INVALID TRANSPORT PASS';
-      let invalidReason = 'Invalid QR Code / Pass Not Found';
-      if (found) {
-        if (!found.hasTransportRegistration || found.passStatus === 'NONE') {
-          bannerText = 'INVALID TRANSPORT PASS';
-          invalidReason = 'No Active Transport Registration';
-        } else if (found.passStatus === 'EXPIRED') {
-          bannerText = 'INVALID TRANSPORT PASS – EXPIRED';
-          invalidReason = 'Pass Expired';
-        } else if (found.passStatus === 'SUSPENDED') {
-          bannerText = 'INVALID TRANSPORT PASS – SUSPENDED';
-          invalidReason = 'Pass Suspended';
-        } else if (found.passStatus === 'ACTIVE') {
-          bannerText = 'VALID TRANSPORT PASS';
-          invalidReason = 'Approved Boarding Verified';
-        }
-      }
-
-      const record = {
-        id: `VERIF-${Date.now().toString().slice(-5)}`,
-        studentId: found?.id || 'STU-UNKNOWN',
-        studentName: found?.name || 'Unknown Student',
-        rollNumber: found?.rollNumber || passOrRoll,
-        passNumber: found?.passNumber || 'N/A',
-        busName: found?.assignedBusName || 'N/A',
-        routeName: found?.assignedRouteName || 'N/A',
-        boardingStop: found?.pickupStop || 'N/A',
-        verifiedBy: currentUser?.name || 'Prof. K. Ramanaiah Naidu',
-        verificationTime: new Date().toISOString(),
-        status: isVal ? 'VALID' : 'INVALID',
-        remarks: invalidReason,
-      };
-
-      setLastResult({
-        verified: isVal,
-        bannerText: bannerText,
-        bannerReason: invalidReason,
-        student: found,
-        timestamp: new Date().toISOString(),
-      });
-      onVerifyPass(record);
-    }, 200);
+    } catch (error) {
+      setCameraError(error?.message || 'Camera access was denied or is unavailable.');
+    }
   };
 
   return (
@@ -210,11 +185,15 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => alert('Starting camera stream for live QR scan...\nPoint camera at GIST Digital Transport Pass.')}
+              onClick={startCameraScanner}
               style={{ justifyContent: 'center', minHeight: '48px', border: '1px dashed var(--border-cyan)' }}
             >
               <Camera size={20} color="var(--accent-cyan)" /> Activate Smartphone Camera Scanner
             </button>
+            <div id="staff-qr-reader" style={{ width: '100%', minHeight: '0' }} />
+            {cameraError && (
+              <div className="feedback-error" role="alert">{cameraError}</div>
+            )}
 
             <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', textAlign: 'center', margin: '4px 0' }}>
               — OR QUICK PRESET TEST SCANS —
@@ -307,11 +286,12 @@ export function StaffPortal({ currentUser, students, verifications, onVerifyPass
               {lastResult.student ? (
                 <div style={{ display: 'grid', gridTemplateColumns: '95px 1fr', gap: '16px', fontSize: '0.9rem' }}>
                   <img
-                    src={lastResult.student.photo || fallbackStudentPhoto}
+                    src={getStudentPhoto(lastResult.student)}
                     alt={lastResult.student.name}
                     onError={(event) => {
-                      if (event.currentTarget.src !== fallbackStudentPhoto) {
-                        event.currentTarget.src = fallbackStudentPhoto;
+                      if (event.currentTarget.dataset.fallbackApplied !== 'true') {
+                        event.currentTarget.dataset.fallbackApplied = 'true';
+                        event.currentTarget.src = getStudentPhoto(lastResult.student);
                       }
                     }}
                     style={{ width: '95px', height: '110px', borderRadius: '10px', objectFit: 'cover', border: '2px solid var(--accent-cyan)' }}

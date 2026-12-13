@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Bus, MapPin, Clock, ShieldCheck, Bell, User, Phone, Navigation, CheckCircle2, AlertTriangle, QrCode, Lock, Edit3, Printer, FileText, Check, History, Send } from 'lucide-react';
 import { MapView } from '../components/MapView';
 import { DigitalPassModal } from '../components/DigitalPassModal';
+import { getStudentPhoto, femaleStudentPhotoFallback } from '../utils/studentPhoto';
 
-const fallbackStudentPhoto = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80';
+const fallbackStudentPhoto = femaleStudentPhotoFallback;
 
 export function StudentPortal({
   students,
@@ -99,13 +100,33 @@ export function StudentPortal({
     alert('Profile information updated successfully!');
   };
 
-  const handleApplySubmit = (e) => {
+  const handleApplySubmit = async (e) => {
     e.preventDefault();
-    setApplySubmitted(true);
-    alert('Transport Application submitted successfully! Your request has been queued for GIST Transport Desk review.');
+    try {
+      const res = await fetch('/api/applications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify({
+          preferredRouteId: applyForm.preferredRouteId,
+          boardingStop: applyForm.boardingStop,
+          parentMobile: applyForm.parentMobile,
+          remarks: applyForm.remarks,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to submit the application.');
+      setApplySubmitted(true);
+      setPasswordMsg('');
+      alert('Transport Application submitted successfully! Your request has been queued for GIST Transport Desk review.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to submit the transport application.');
+    }
   };
 
-  const handleChangePasswordSubmit = (e) => {
+  const handleChangePasswordSubmit = async (e) => {
     e.preventDefault();
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
       setPasswordMsg('New passwords do not match!');
@@ -115,10 +136,27 @@ export function StudentPortal({
       setPasswordMsg('Password must be at least 6 characters long.');
       return;
     }
-    alert('Password updated successfully!');
-    setShowChangePasswordModal(false);
-    setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
-    setPasswordMsg('');
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify({
+          oldPassword: passwordForm.oldPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to change password.');
+      alert('Password updated successfully!');
+      setShowChangePasswordModal(false);
+      setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordMsg('');
+    } catch (error) {
+      setPasswordMsg(error instanceof Error ? error.message : 'Unable to change password.');
+    }
   };
 
   return (
@@ -211,11 +249,13 @@ export function StudentPortal({
       >
         <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <img
-            src={currentStudent.photo || fallbackStudentPhoto}
+            src={getStudentPhoto(currentStudent)}
             alt={currentStudent.name}
             onError={(event) => {
-              if (event.currentTarget.src !== fallbackStudentPhoto) {
-                event.currentTarget.src = fallbackStudentPhoto;
+              const correctedPhoto = getStudentPhoto(currentStudent);
+              if (event.currentTarget.src !== correctedPhoto && event.currentTarget.dataset.fallbackApplied !== 'true') {
+                event.currentTarget.dataset.fallbackApplied = 'true';
+                event.currentTarget.src = correctedPhoto;
               }
             }}
             style={{

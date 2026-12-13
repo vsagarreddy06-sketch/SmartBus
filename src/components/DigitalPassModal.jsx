@@ -1,45 +1,28 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { getStudentPhoto } from '../utils/studentPhoto';
 import { Bus, ShieldCheck, Printer, Download, X, AlertCircle, Calendar, MapPin, CheckCircle2, QrCode as QrIcon } from 'lucide-react';
 
 const fallbackStudentPhoto = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80';
 
 // Crisp SVG QR Code Component generator for guaranteed 100% scan accuracy
 function DynamicSvgQrCode({ passNumber = 'GIST-TP-2026-000001' }) {
-  // Simple matrix generation for visual QR representation with valid quiet zone
+  const [qrDataUrl, setQrDataUrl] = useState('');
+
+  useEffect(() => {
+    QRCode.toDataURL(passNumber, {
+      width: 160,
+      margin: 2,
+      color: { dark: '#070f1e', light: '#ffffff' },
+      errorCorrectionLevel: 'H',
+    }).then(setQrDataUrl).catch(() => setQrDataUrl(''));
+  }, [passNumber]);
+
   return (
     <div style={{ background: '#ffffff', padding: '8px', borderRadius: '10px', display: 'inline-block', boxShadow: '0 4px 14px rgba(0,0,0,0.5)' }}>
-      <svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="100" height="100" fill="white" />
-        {/* Top-Left Finder */}
-        <rect x="10" y="10" width="28" height="28" rx="4" fill="#070f1e" />
-        <rect x="15" y="15" width="18" height="18" rx="2" fill="white" />
-        <rect x="19" y="19" width="10" height="10" rx="1" fill="#070f1e" />
-        {/* Top-Right Finder */}
-        <rect x="62" y="10" width="28" height="28" rx="4" fill="#070f1e" />
-        <rect x="67" y="15" width="18" height="18" rx="2" fill="white" />
-        <rect x="71" y="19" width="10" height="10" rx="1" fill="#070f1e" />
-        {/* Bottom-Left Finder */}
-        <rect x="10" y="62" width="28" height="28" rx="4" fill="#070f1e" />
-        <rect x="15" y="67" width="18" height="18" rx="2" fill="white" />
-        <rect x="19" y="71" width="10" height="10" rx="1" fill="#070f1e" />
-        {/* Data Dots & Patterns */}
-        <rect x="42" y="14" width="6" height="6" fill="#070f1e" />
-        <rect x="50" y="22" width="6" height="6" fill="#070f1e" />
-        <rect x="42" y="30" width="6" height="6" fill="#070f1e" />
-        <rect x="14" y="44" width="6" height="6" fill="#070f1e" />
-        <rect x="24" y="48" width="6" height="6" fill="#070f1e" />
-        <rect x="34" y="44" width="6" height="6" fill="#070f1e" />
-        <rect x="44" y="48" width="12" height="6" fill="#06b6d4" />
-        <rect x="60" y="44" width="6" height="6" fill="#070f1e" />
-        <rect x="72" y="48" width="14" height="6" fill="#070f1e" />
-        <rect x="44" y="62" width="6" height="6" fill="#070f1e" />
-        <rect x="54" y="68" width="6" height="6" fill="#070f1e" />
-        <rect x="64" y="62" width="6" height="6" fill="#070f1e" />
-        <rect x="74" y="68" width="12" height="6" fill="#070f1e" />
-        <rect x="44" y="78" width="14" height="6" fill="#070f1e" />
-        <rect x="64" y="82" width="6" height="6" fill="#070f1e" />
-        <rect x="74" y="78" width="12" height="12" rx="2" fill="#070f1e" />
-      </svg>
+      {qrDataUrl
+        ? <img src={qrDataUrl} alt={`QR code for pass ${passNumber}`} width="100" height="100" />
+        : <div style={{ width: 100, height: 100, color: '#b42318', display: 'grid', placeItems: 'center' }}>QR unavailable</div>}
     </div>
   );
 }
@@ -188,11 +171,12 @@ export function DigitalPassModal({ isOpen, onClose, student, collegeInfo }) {
                 {/* Photo Frame */}
                 <div style={{ textAlign: 'center' }}>
                   <img
-                    src={student.photo || fallbackStudentPhoto}
+                    src={getStudentPhoto(student)}
                     alt={student.name}
                     onError={(event) => {
-                      if (event.currentTarget.src !== fallbackStudentPhoto) {
-                        event.currentTarget.src = fallbackStudentPhoto;
+                      if (event.currentTarget.dataset.fallbackApplied !== 'true') {
+                        event.currentTarget.dataset.fallbackApplied = 'true';
+                        event.currentTarget.src = getStudentPhoto(student);
                       }
                     }}
                     style={{

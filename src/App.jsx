@@ -7,6 +7,7 @@ import { StudentPortal } from './pages/StudentPortal';
 import { DriverPortal } from './pages/DriverPortal';
 import { StaffPortal } from './pages/StaffPortal';
 import { AdminPortal } from './pages/AdminPortal';
+import { ParentPortal } from './pages/ParentPortal';
 import { InfoPages } from './pages/InfoPages';
 
 import {
@@ -59,7 +60,7 @@ export function App() {
 
   // Browser Back & Forward navigation support via URL Hash Sync & popstate listeners
   useEffect(() => {
-    const protectedRoles = ['student', 'driver', 'staff', 'admin'];
+    const protectedRoles = ['student', 'driver', 'staff', 'admin', 'parent'];
 
     const parseHashAndNavigate = () => {
       const hash = window.location.hash.replace(/^#\/?/, '');
@@ -69,7 +70,7 @@ export function App() {
       let role = parts[0];
       let subTab = parts[1];
 
-      const validRoles = ['public', 'student', 'driver', 'staff', 'admin'];
+      const validRoles = ['public', 'student', 'driver', 'staff', 'admin', 'parent'];
       const publicSubTabs = ['home', 'tracking', 'pass-info', 'apply-info', 'features'];
 
       if (!validRoles.includes(role)) {
@@ -94,6 +95,7 @@ export function App() {
         else if (role === 'driver') subTab = 'dashboard';
         else if (role === 'staff') subTab = 'verification';
         else if (role === 'admin') subTab = 'fleet';
+        else if (role === 'parent') subTab = 'dashboard';
         else subTab = 'home';
       }
 
@@ -141,6 +143,7 @@ export function App() {
     else if (role === 'driver') defaultSubTab = 'dashboard';
     else if (role === 'staff') defaultSubTab = 'verification';
     else if (role === 'admin') defaultSubTab = 'fleet';
+    else if (role === 'parent') defaultSubTab = 'dashboard';
 
     updateNavigation(role, defaultSubTab);
   };
@@ -151,7 +154,29 @@ export function App() {
 
   // Fetch initial state & setup WebSockets
   useEffect(() => {
-    fetch('/api/bootstrap')
+    const token = window.sessionStorage.getItem('gist-smartbus-token');
+    if (token) {
+      fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+        .then((res) => res.ok ? res.json() : Promise.reject(new Error('Session expired')))
+        .then((data) => {
+          setCurrentUser(data.user);
+          setAuthToken(token);
+          const role = data.user.role?.toLowerCase(), subTab =
+            role === 'student' ? 'dashboard'
+              : role === 'driver' ? 'dashboard'
+              : role === 'staff' ? 'verification'
+              : role === 'admin' ? 'fleet'
+              : 'dashboard';
+          if (role === 'student') setActiveStudentId(data.user.id);
+          if (role === 'driver') setActiveDriverId(data.user.id);
+          updateNavigation(role, subTab);
+        })
+        .catch(() => window.sessionStorage.removeItem('gist-smartbus-token'));
+    }
+
+    fetch('/api/bootstrap', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then((res) => res.json())
       .then((data) => {
         if (data.buses) setBuses(data.buses);
@@ -167,9 +192,14 @@ export function App() {
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws`;
-    const ws = new WebSocket(wsUrl);
+    let ws = null;
+    let reconnectTimer = null;
+    let stopped = false;
 
-    ws.onmessage = (event) => {
+    const connect = () => {
+      if (stopped) return;
+      ws = new WebSocket(wsUrl);
+      ws.onmessage = (event) => {
       try {
         const payload = JSON.parse(event.data);
         if (payload.type === 'BUS_LOCATION_UPDATED' || payload.type === 'BUS_UPDATED') {
@@ -187,15 +217,44 @@ export function App() {
       } catch (err) {
         console.error('WebSocket payload error:', err);
       }
+      };
+      ws.onclose = () => {
+        if (!stopped) reconnectTimer = window.setTimeout(connect, 3000);
+      };
+      ws.onerror = () => ws?.close();
     };
+    connect();
 
-    return () => ws.close();
+    return () => {
+      stopped = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      ws?.close();
+    };
   }, []);
 
   // Login Success Handler with Role Redirect
   const handleLoginSuccess = async (user, token) => {
     setCurrentUser(user);
     setAuthToken(token);
+    window.sessionStorage.setItem('gist-smartbus-token', token);
+    try {
+      const bootstrapResponse = await fetch('/api/bootstrap', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (bootstrapResponse.ok) {
+        const data = await bootstrapResponse.json();
+        if (data.buses) setBuses(data.buses);
+        if (data.routes) setRoutes(data.routes);
+        if (data.drivers) setDrivers(data.drivers);
+        if (data.students) setStudents(data.students);
+        if (data.staffMembers) setStaffMembers(data.staffMembers);
+        if (data.verifications) setVerifications(data.verifications);
+        if (data.notifications) setNotifications(data.notifications);
+        if (data.collegeSettings) setCollegeInfo(data.collegeSettings);
+      }
+    } catch (error) {
+      console.error('Unable to refresh authenticated application state:', error);
+    }
     const role = user.role ? user.role.toLowerCase() : 'student';
 
     let defaultTab = 'dashboard';
@@ -209,6 +268,8 @@ export function App() {
       defaultTab = 'verification';
     } else if (role === 'admin') {
       defaultTab = 'fleet';
+    } else if (role === 'parent') {
+      defaultTab = 'dashboard';
     }
 
     updateNavigation(role, defaultTab);
@@ -237,6 +298,7 @@ export function App() {
 
   const handleLogout = () => {
     // Clear all authenticated state
+    window.sessionStorage.removeItem('gist-smartbus-token');
     setCurrentUser(null);
     setAuthToken(null);
     setRegistrationRequests([]);
@@ -256,7 +318,10 @@ export function App() {
     try {
       await fetch(`/api/students/${studentId}/profile`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
         body: JSON.stringify(profileData),
       });
     } catch (err) {}
@@ -294,7 +359,10 @@ export function App() {
     try {
       await fetch('/api/driver/update-location', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
         body: JSON.stringify(updateData),
       });
     } catch (err) {}
@@ -315,7 +383,10 @@ export function App() {
     };
     const response = await fetch('/api/buses', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+      },
       body: JSON.stringify(newBus),
     });
     if (!response.ok) {
@@ -330,7 +401,10 @@ export function App() {
   const handleDeleteBus = async (id) => {
     setBuses((prev) => prev.filter((b) => b.id !== id));
     try {
-      await fetch(`/api/buses/${id}`, { method: 'DELETE' });
+      await fetch(`/api/buses/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}` },
+      });
     } catch (err) {}
   };
 
@@ -346,14 +420,24 @@ export function App() {
     };
     setRoutes((prev) => [...prev, newRoute]);
     try {
-      await fetch('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newRoute) });
+      await fetch('/api/routes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify(newRoute),
+      });
     } catch (err) {}
   };
 
   const handleDeleteRoute = async (id) => {
     setRoutes((prev) => prev.filter((r) => r.id !== id));
     try {
-      await fetch(`/api/routes/${id}`, { method: 'DELETE' });
+      await fetch(`/api/routes/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}` },
+      });
     } catch (err) {}
   };
 
@@ -368,14 +452,24 @@ export function App() {
     };
     setDrivers((prev) => [...prev, newDriver]);
     try {
-      await fetch('/api/drivers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newDriver) });
+      await fetch('/api/drivers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify(newDriver),
+      });
     } catch (err) {}
   };
 
   const handleDeleteDriver = async (id) => {
     setDrivers((prev) => prev.filter((d) => d.id !== id));
     try {
-      await fetch(`/api/drivers/${id}`, { method: 'DELETE' });
+      await fetch(`/api/drivers/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}` },
+      });
     } catch (err) {}
   };
 
@@ -393,7 +487,14 @@ export function App() {
     };
     setStudents((prev) => [...prev, newStudent]);
     try {
-      await fetch('/api/students', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newStudent) });
+      await fetch('/api/students', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify(newStudent),
+      });
     } catch (err) {}
   };
 
@@ -436,7 +537,14 @@ export function App() {
     };
     setNotifications((prev) => [newNotif, ...prev]);
     try {
-      await fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newNotif) });
+      await fetch('/api/notifications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken || window.sessionStorage.getItem('gist-smartbus-token') || ''}`,
+        },
+        body: JSON.stringify(newNotif),
+      });
     } catch (err) {}
   };
 
@@ -521,6 +629,16 @@ export function App() {
             setActiveDriverId={setActiveDriverId}
             onUpdateLocation={handleUpdateLocation}
             onPostNotification={handlePostNotification}
+            activeSubTab={activeSubTab}
+          />
+        )}
+
+        {activeRole === 'parent' && currentUser && (
+          <ParentPortal
+            currentUser={currentUser}
+            buses={buses}
+            routes={routes}
+            notifications={notifications}
             activeSubTab={activeSubTab}
           />
         )}
